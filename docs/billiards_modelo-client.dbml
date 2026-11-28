@@ -1,0 +1,299 @@
+Enum rol_usuario {
+  administrador
+  cajero
+}
+
+Enum modalidad_sesion {
+  libre
+  tiempo_definido
+}
+
+Enum estado_mesa {
+  libre
+  ocupada
+  reservada
+  mantenimiento
+}
+
+Enum estado_sesion {
+  activa
+  en_pausa
+  finalizada
+}
+
+Enum estado_turno_caja {
+  abierto
+  cerrado
+}
+
+Enum estado_cuenta {
+  pendiente
+  pagada
+  anulada
+}
+
+Enum estado_venta {
+  pendiente
+  pagada
+  anulada
+}
+
+Enum metodo_pago {
+  efectivo
+  qr
+  transferencia
+}
+
+Enum tipo_movimiento_caja {
+  ingreso
+  retiro
+  gasto
+  devolucion
+}
+
+Enum tipo_movimiento_inventario {
+  venta
+  devolucion
+  ajuste
+}
+
+Enum tipo_descuento_cuenta {
+  tarjeta_hora    [note: 'Descuenta una hora al precio_hora vigente de la sesión']
+  entrada_manual  [note: 'El cajero ingresa el monto a descontar']
+}
+
+// ---------------------------------------------------------------
+// Acceso local
+// ---------------------------------------------------------------
+
+Table usuarios {
+  id integer [pk, increment]
+  nombre text [not null]
+  usuario text [not null]
+  hash_acceso text [not null, note: 'Hash de contraseña o PIN. Nunca texto plano']
+  rol rol_usuario [not null, default: 'cajero']
+  activo boolean [not null, default: true]
+  creado_en datetime [not null]
+  actualizado_en datetime [not null]
+
+
+  Note: 'Login local sin tokens. El administrador configura usuarios y el cajero opera el local.'
+}
+
+// ---------------------------------------------------------------
+// Catálogo y mesas
+// ---------------------------------------------------------------
+
+Table categorias_producto {
+  id integer [pk, increment]
+  nombre text [not null]
+
+}
+
+Table productos {
+  id integer [pk, increment]
+  categoria_id integer [not null, ref: > categorias_producto.id]
+  nombre text [not null]
+  precio integer [not null, note: 'Precio de venta actual en centavos']
+  stock integer [not null, default: 0, note: 'Saldo actual; se ajusta con movimientos_inventario']
+  es_servicio boolean [not null, default: false, note: 'true = no descuenta stock']
+  activo boolean [not null, default: true]
+  creado_en datetime [not null]
+  actualizado_en datetime [not null]
+
+  Note: 'El detalle de venta guarda un snapshot del nombre y del precio; no depende del catálogo actual.'
+}
+
+Table tarifas {
+  id integer [pk, increment]
+  nombre text [not null]
+  precio_hora integer [not null, note: 'Precio por hora en centavos']
+  activa boolean [not null, default: true]
+  creado_en datetime [not null]
+  actualizado_en datetime [not null]
+
+}
+
+Table mesas {
+  id integer [pk, increment]
+  tarifa_id integer [not null, ref: > tarifas.id]
+  nombre text [not null]
+  estado estado_mesa [not null, default: 'libre']
+  activa boolean [not null, default: true]
+  creado_en datetime [not null]
+  actualizado_en datetime [not null]
+
+
+  Note: 'La tarifa clasifica la mesa en el MVP. No hay tipos de mesa separados.'
+}
+
+// ---------------------------------------------------------------
+// Sesiones de juego
+// ---------------------------------------------------------------
+
+Table sesiones_juego {
+  id integer [pk, increment]
+  mesa_id integer [not null, ref: > mesas.id]
+  tarifa_id integer [not null, ref: > tarifas.id]
+  precio_hora integer [not null, note: 'Snapshot de la tarifa al iniciar o cambiar de mesa']
+  abierta_por_usuario_id integer [not null, ref: > usuarios.id]
+  modalidad modalidad_sesion [not null, default: 'libre']
+  minutos_contratados integer [note: 'Solo en tiempo_definido. NULL en tiempo libre']
+  estado estado_sesion [not null, default: 'activa']
+  iniciada_en datetime [not null]
+  finalizada_en datetime [note: 'NULL mientras la sesión sigue abierta']
+  notas text
+  creado_en datetime [not null]
+  actualizado_en datetime [not null]
+
+
+  Note: 'Solo puede existir una sesión activa o en pausa por mesa. Se valida en la aplicación.'
+}
+
+Table pausas_sesion {
+  id integer [pk, increment]
+  sesion_juego_id integer [not null, ref: > sesiones_juego.id]
+  pausada_en datetime [not null]
+  reanudada_en datetime [note: 'NULL mientras la sesión sigue en pausa']
+
+}
+
+Table cambios_mesa {
+  id integer [pk, increment]
+  sesion_juego_id integer [not null, ref: > sesiones_juego.id]
+  mesa_origen_id integer [not null, ref: > mesas.id]
+  mesa_destino_id integer [not null, ref: > mesas.id]
+  cambiada_en datetime [not null]
+  minutos_jugados integer [not null, note: 'Minutos del tramo en la mesa origen, sin pausas']
+  precio_hora integer [not null, note: 'Snapshot de la tarifa del tramo']
+  monto integer [not null, note: 'Monto del tramo en centavos']
+
+
+  Note: 'Al cambiar de mesa se cierra un tramo de tiempo. La cuenta suma los tramos y redondea una sola vez.'
+}
+
+// ---------------------------------------------------------------
+// Caja, cuentas y ventas
+// ---------------------------------------------------------------
+
+Table turnos_caja {
+  id integer [pk, increment]
+  abierto_por_usuario_id integer [not null, ref: > usuarios.id]
+  responsable_nombre text [note: 'Quién atiende físicamente el turno, si aplica']
+  estado estado_turno_caja [not null, default: 'abierto']
+  monto_apertura integer [not null, default: 0]
+  monto_cierre integer [note: 'Efectivo contado al cerrar']
+  abierto_en datetime [not null]
+  cerrado_en datetime [note: 'NULL mientras el turno está abierto']
+
+
+  Note: 'Solo puede existir un turno abierto por local. Se valida en la aplicación.'
+}
+
+Table cuentas {
+  id integer [pk, increment]
+  sesion_juego_id integer [not null, ref: > sesiones_juego.id]
+  turno_caja_id integer [ref: > turnos_caja.id, note: 'Turno en el que se cobra. NULL mientras está pendiente']
+  monto_tiempo integer [not null]
+  monto_descuento integer [not null, default: 0]
+  monto_total integer [not null]
+  estado estado_cuenta [not null, default: 'pendiente']
+  anulada_por_usuario_id integer [ref: > usuarios.id]
+  motivo_anulacion text
+  anulada_en datetime
+  creado_en datetime [not null]
+
+
+  Note: 'La cuenta solo cobra tiempo: monto_total = monto_tiempo - monto_descuento. monto_descuento es la suma de descuentos_cuenta.monto. Los productos se venden aparte en ventas.'
+}
+
+Table descuentos_cuenta {
+  id integer [pk, increment]
+  cuenta_id integer [not null, ref: > cuentas.id]
+  tipo tipo_descuento_cuenta [not null]
+  monto integer [not null, note: 'Monto descontado en centavos']
+  horas_descontadas integer [note: '1 en tarjeta_hora; NULL en entrada_manual']
+  precio_hora integer [note: 'Tarifa usada para calcular la hora descontada; NULL en entrada_manual']
+  motivo text
+  creado_por_usuario_id integer [not null, ref: > usuarios.id]
+  creado_en datetime [not null]
+
+  Note: 'Detalle de descuentos de una cuenta. tarjeta_hora descuenta una hora al precio_hora vigente; entrada_manual guarda el monto ingresado por el cajero. La suma de monto se refleja en cuentas.monto_descuento. Máximo un descuento de tarjeta por cuenta; validar en la aplicación.'
+}
+
+Table ventas {
+  id integer [pk, increment]
+  turno_caja_id integer [ref: > turnos_caja.id, note: 'Se asigna al cobrar la venta']
+  monto_total integer [not null, note: 'Suma de detalle_ventas.subtotal']
+  estado estado_venta [not null, default: 'pendiente']
+  notas text
+  anulada_por_usuario_id integer [ref: > usuarios.id]
+  motivo_anulacion text
+  anulada_en datetime
+  creado_por_usuario_id integer [not null, ref: > usuarios.id]
+  creado_en datetime [not null]
+
+
+  Note: 'Venta directa de productos, independiente de mesas y sesiones. No se suma a ninguna cuenta. Puede agrupar varias líneas.'
+}
+
+Table detalle_ventas {
+  id integer [pk, increment]
+  venta_id integer [not null, ref: > ventas.id]
+  producto_id integer [not null, ref: > productos.id]
+  nombre_producto text [not null, note: 'Snapshot del nombre al vender']
+  cantidad integer [not null]
+  precio_unitario integer [not null, note: 'Snapshot del precio al vender']
+  subtotal integer [not null, note: 'cantidad * precio_unitario']
+
+
+  Note: 'El detalle es inmutable. No se quitan líneas: se anula la venta completa y se repone el stock.'
+}
+
+Table pagos {
+  id integer [pk, increment]
+  turno_caja_id integer [not null, ref: > turnos_caja.id]
+  cuenta_id integer [ref: > cuentas.id, note: 'NULL si el pago es de una venta']
+  venta_id integer [ref: > ventas.id, note: 'NULL si el pago es de una cuenta']
+  metodo metodo_pago [not null]
+  monto integer [not null]
+  referencia text [note: 'Comprobante de QR o transferencia; NULL en efectivo']
+  pagado_en datetime [not null]
+  creado_por_usuario_id integer [not null, ref: > usuarios.id]
+
+
+  Note: 'Cada pago se aplica exactamente a una cuenta o a una venta, nunca a ambas. Un pago parcial deja el sujeto pendiente.'
+}
+
+Table movimientos_caja {
+  id integer [pk, increment]
+  turno_caja_id integer [not null, ref: > turnos_caja.id]
+  tipo tipo_movimiento_caja [not null]
+  monto integer [not null, note: 'Siempre positivo; el signo lo da el tipo']
+  motivo text [not null]
+  cuenta_id integer [ref: > cuentas.id, note: 'Cuenta devuelta si tipo = devolucion']
+  venta_id integer [ref: > ventas.id, note: 'Venta devuelta si tipo = devolucion']
+  usuario_id integer [not null, ref: > usuarios.id]
+  creado_en datetime [not null]
+
+
+  Note: 'Libro único de efectivo. Una devolución apunta a una cuenta o a una venta, nunca a ambas. El efectivo esperado se calcula desde estos movimientos.'
+}
+
+// ---------------------------------------------------------------
+// Inventario local
+// ---------------------------------------------------------------
+
+Table movimientos_inventario {
+  id integer [pk, increment]
+  producto_id integer [not null, ref: > productos.id]
+  tipo tipo_movimiento_inventario [not null]
+  cantidad integer [not null, note: 'Con signo: negativo en venta, positivo en devolución o ajuste']
+  detalle_venta_id integer [ref: > detalle_ventas.id, note: 'Origen del movimiento cuando viene de una venta']
+  motivo text
+  usuario_id integer [not null, ref: > usuarios.id]
+  creado_en datetime [not null]
+
+
+  Note: 'Kardex local. productos.stock debe coincidir con la suma de estos movimientos. No hay compras ni proveedores en este MVP.'
+}

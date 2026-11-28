@@ -115,7 +115,7 @@ Este documento describe la **visión completa** del sistema. La implementación 
 | `tables` | Billiards Operations + Pricing & Promotions |
 | `sessions` | Billiards Operations + Pricing & Promotions |
 | `products` | Point of Sale & Sales + Inventory |
-| `consumptions` | Point of Sale & Sales + Inventory |
+| `sales` | Point of Sale & Sales + Inventory |
 | `cash` | Cash Management + Payments |
 
 ### 5.1. Organization & Establishments
@@ -146,7 +146,7 @@ Responsabilidades:
 - Pausar y reanudar sesiones.
 - Finalización de sesiones.
 - Cálculo de importes según tarifas.
-- Asociación de consumos a sesiones.
+- Generación de una cuenta de tiempo, sin productos.
 - Historial de sesiones.
 - Bloqueo de mesas por mantenimiento.
 
@@ -186,13 +186,13 @@ Responsabilidades:
 - Detalle de productos vendidos.
 - Descuentos e impuestos cuando correspondan.
 - Asociación de ventas a clientes.
-- Asociación de ventas a sesiones de juego.
-- Asociación de ventas a establecimientos.
+- Ventas independientes de mesas y sesiones.
+- Asociación de ventas a establecimientos y turnos de caja.
 - Emisión de recibos.
-- Anulaciones y devoluciones.
+- Anulaciones y devoluciones de ventas completas.
 - Historial de ventas.
 
-Los detalles de venta deben conservar snapshots de nombres, precios y otros datos relevantes al momento de la operación.
+Los detalles de venta deben conservar snapshots de nombres, precios y otros datos relevantes al momento de la operación. La venta de productos no se suma a la cuenta de una mesa: se registra en su propio comprobante y se cobra por separado.
 
 ### 5.5. Payments
 
@@ -210,7 +210,7 @@ Responsabilidades:
 - Reversos.
 - Conciliación de pagos.
 
-Los pagos deben estar relacionados con las operaciones que los originaron y mantener su trazabilidad.
+Los pagos deben estar relacionados con la operación que los originó y mantener su trazabilidad. Cada pago se aplica exactamente a una cuenta de mesa o a una venta de productos, nunca a ambas.
 
 ### 5.6. Cash Management
 
@@ -224,7 +224,7 @@ Responsabilidades:
 - Fondo inicial.
 - Ingresos y egresos.
 - Retiros y depósitos.
-- Movimientos relacionados con ventas y sesiones.
+- Movimientos relacionados con ventas de productos y cuentas de tiempo.
 - Arqueos.
 - Registro de efectivo contado.
 - Cálculo del efectivo esperado.
@@ -232,7 +232,7 @@ Responsabilidades:
 - Cierre de caja.
 - Historial de turnos.
 
-Los movimientos financieros deben conservar su relación con las operaciones originales.
+Los movimientos financieros deben conservar su relación con las operaciones originales. El reporte de cierre separa tiempo de mesa y ventas de productos.
 
 ### 5.7. Inventory
 
@@ -251,6 +251,7 @@ Responsabilidades:
 - Alertas de existencias.
 - Kardex.
 - Costos y valoración de inventario.
+- Salida de stock por ventas de productos y entrada por anulación de venta.
 
 Los movimientos deben registrarse de manera trazable. No se debe modificar directamente el stock sin generar el movimiento correspondiente.
 

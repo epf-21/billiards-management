@@ -1,0 +1,2223 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Salón 8 · POS local</title>
+  <meta name="description" content="Punto de venta local para salón de billar: mesas, tiempo, ventas de productos, caja y reportes sin internet.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2308251c'/%3E%3Ccircle cx='32' cy='32' r='24' fill='%23f1e8d7'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Arial' font-size='28' font-weight='700' fill='%2308251c'%3E8%3C/text%3E%3C/svg%3E">
+  <link href="fonts.css" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #141812;
+      --ink-soft: #343a31;
+      --muted: #5c6356;
+      --paper: #f5ecdc;
+      --surface: #fffaf0;
+      --surface-2: #f6ecd9;
+      --surface-3: #ead7b7;
+      --felt-950: #02130b;
+      --felt-900: #062418;
+      --felt-800: #0a3724;
+      --felt-700: #0f4a31;
+      --felt-600: #176040;
+      --parchment: #fff8e9;
+      --parchment-deep: #ddc9a7;
+      --brass: #d39a3b;
+      --brass-bright: #f3c45f;
+      --brass-soft: color-mix(in srgb, var(--brass) 20%, transparent);
+      --red: #bd3e2f;
+      --red-soft: color-mix(in srgb, var(--red) 12%, transparent);
+      --green: #2f8a57;
+      --green-soft: color-mix(in srgb, var(--green) 12%, transparent);
+      --slate: #5c6b70;
+      --slate-soft: color-mix(in srgb, var(--slate) 14%, transparent);
+      --slate-light: #a4b8bf;
+      --wood: #7a4f2c;
+      --wood-dark: #432a17;
+      --wood-maint: #8a5f3b;
+      --wood-maint-2: #56391f;
+      --pocket: #030d08;
+      --mint: #8fe8b7;
+      --mint-soft: #defbe9;
+      --clay: #c7754b;
+      --black: #000000;
+      --white: #ffffff;
+      --line: color-mix(in srgb, var(--ink) 18%, transparent);
+      --line-strong: color-mix(in srgb, var(--ink) 38%, transparent);
+      --shadow: 0 22px 48px -34px color-mix(in srgb, var(--felt-900) 60%, transparent);
+      --radius-xs: 2px;
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+      --font-ui: "Source Sans 3", "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      --fs-1: 11px;
+      --fs-2: 12px;
+      --fs-3: 13px;
+      --fs-4: 14px;
+      --fs-5: 16px;
+      --fs-6: 20px;
+      --fs-7: 26px;
+      --fs-8: 34px;
+      --fs-9: 46px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ink: #f2e9d8;
+        --ink-soft: #c6c8b8;
+        --muted: #969b8e;
+        --paper: #0c120e;
+        --surface: #121a14;
+        --surface-2: #172119;
+        --surface-3: #1d2a20;
+        --line: color-mix(in srgb, var(--parchment) 14%, transparent);
+        --line-strong: color-mix(in srgb, var(--parchment) 30%, transparent);
+        --parchment-deep: #b9ad97;
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { color-scheme: light dark; overflow-x: clip; }
+    body {
+      margin: 0;
+      overflow-x: clip;
+      min-height: 100dvh;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: var(--fs-4);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: .045;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.65'/%3E%3C/svg%3E");
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; }
+    svg { display: block; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+    .small { font-size: var(--fs-2); }
+    .skip-link {
+      position: fixed; top: 8px; left: 8px; z-index: 200;
+      transform: translateY(-160%);
+      background: var(--ink); color: var(--parchment);
+      padding: 12px 16px; border-radius: var(--radius-sm);
+    }
+    .skip-link:focus { transform: translateY(0); }
+    :focus-visible { outline: 2px solid var(--brass-bright); outline-offset: 2px; }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      min-height: 100dvh;
+      padding-left: 224px;
+    }
+
+    /* Rail */
+    .rail {
+      position: fixed; top: 0; left: 0; z-index: 30;
+      width: 224px; height: 100dvh;
+      display: flex; flex-direction: column;
+      background: var(--felt-900);
+      color: var(--parchment);
+      border-right: 1px solid color-mix(in srgb, var(--parchment) 8%, transparent);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      padding: 24px 20px 20px;
+      border-bottom: 1px solid color-mix(in srgb, var(--parchment) 10%, transparent);
+    }
+    .brand-mark {
+      width: 42px; height: 42px; flex: 0 0 42px;
+      display: grid; place-items: center;
+      border-radius: 50%;
+      background: var(--parchment);
+      color: var(--felt-900);
+      border: 3px solid var(--brass);
+      font-family: var(--font-mono);
+      font-weight: 600; font-size: 19px;
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--felt-950) 50%, transparent) inset;
+    }
+    .brand-word { display: grid; gap: 4px; }
+    .brand-word strong { font-size: 15px; letter-spacing: 0.01em; text-transform: none; }
+    .brand-word span { font-size: 10px; letter-spacing: 0.01em; text-transform: none; color: color-mix(in srgb, var(--parchment) 58%, transparent); }
+    .nav { padding: 20px 12px; display: grid; gap: 4px; }
+    .nav button {
+      width: 100%; display: flex; align-items: center; gap: 12px;
+      padding: 12px 12px;
+      border: 0; border-left: 3px solid transparent;
+      background: transparent; color: color-mix(in srgb, var(--parchment) 70%, transparent);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      font-size: var(--fs-3); font-weight: 500; text-align: left;
+      transition: background .16s ease, color .16s ease, border-color .16s ease;
+    }
+    .nav button svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; }
+    .nav button:hover { background: color-mix(in srgb, var(--parchment) 6%, transparent); color: var(--parchment); }
+    .nav button.is-active {
+      background: color-mix(in srgb, var(--brass) 13%, transparent);
+      border-left-color: var(--brass-bright);
+      color: var(--parchment);
+      font-weight: 600;
+    }
+    .nav .nav-label { flex: 1; }
+    .nav .nav-count { font-family: var(--font-mono); font-size: 10px; color: color-mix(in srgb, var(--parchment) 66%, transparent); }
+    .rail-bottom { margin-top: auto; padding: 16px 12px 20px; border-top: 1px solid color-mix(in srgb, var(--parchment) 10%, transparent); }
+    .user-btn {
+      width: 100%; display: flex; align-items: center; gap: 12px;
+      border: 1px solid color-mix(in srgb, var(--parchment) 14%, transparent);
+      background: color-mix(in srgb, var(--parchment) 4%, transparent);
+      color: var(--parchment); padding: 12px;
+      border-radius: var(--radius-sm); text-align: left;
+      white-space: nowrap;
+    }
+    .user-btn:hover { background: color-mix(in srgb, var(--parchment) 8%, transparent); }
+    .avatar {
+      width: 32px; height: 32px; flex: 0 0 32px;
+      display: grid; place-items: center;
+      border-radius: 50%;
+      background: var(--brass); color: var(--felt-950);
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+    }
+    .user-meta { display: grid; gap: 4px; min-width: 0; }
+    .user-meta strong { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-meta span { font-size: 10px; color: color-mix(in srgb, var(--parchment) 68%, transparent); }
+    .rail-version { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; font-family: var(--font-mono); font-size: 9px; color: color-mix(in srgb, var(--parchment) 38%, transparent); letter-spacing: 0.01em; text-transform: none; }
+
+    /* Shell */
+    .shell { min-width: 0; display: flex; flex-direction: column; }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      min-height: 72px;
+      display: flex; align-items: center; justify-content: space-between; gap: 20px;
+      padding: 12px 28px;
+      background: color-mix(in srgb, var(--paper) 94%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+    }
+    .branch-switch {
+      display: flex; align-items: center; gap: 12px;
+      background: transparent; border: 0; padding: 0; text-align: left;
+      white-space: nowrap;
+    }
+    .branch-switch .pin {
+      width: 30px; height: 30px; display: grid; place-items: center;
+      border: 1px solid var(--line-strong); border-radius: 50%;
+      color: var(--ink-soft);
+    }
+    .branch-switch .pin svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+    .branch-switch small { display: block; font-size: 9px; letter-spacing: 0.01em; text-transform: none; color: var(--muted); }
+    .branch-switch strong { display: block; font-size: 13px; font-weight: 600; }
+    .topbar-right { display: flex; align-items: center; gap: 16px; }
+    .shift-chip {
+      display: flex; align-items: center; gap: 12px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: var(--surface-2);
+    }
+    .shift-state { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .state-square { width: 7px; height: 7px; background: var(--green); border-radius: 1px; }
+    .shift-chip.is-closed .state-square { background: var(--red); }
+    .shift-chip .mono { font-size: 11px; color: var(--ink-soft); }
+    .clock { font-family: var(--font-mono); font-size: 13px; color: var(--ink-soft); min-width: 48px; text-align: right; }
+    .icon-btn {
+      width: 36px; height: 36px; display: grid; place-items: center;
+      background: transparent; border: 1px solid var(--line); border-radius: var(--radius-sm);
+      color: var(--ink-soft);
+    }
+    .icon-btn:hover { background: var(--surface-2); }
+    .icon-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+
+    /* Views */
+    .view { display: none; padding: 28px; }
+    .view.is-active { display: block; }
+    .view-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+    .eyebrow { margin: 0 0 4px; font-family: var(--font-ui); font-size: 10px; letter-spacing: 0.01em; text-transform: none; color: var(--muted); }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2 { text-wrap: balance; }
+    h1 { font-size: clamp(28px, 3vw, var(--fs-9)); line-height: 1; letter-spacing: -.035em; font-weight: 700; }
+    h2 { font-size: var(--fs-7); line-height: 1.1; letter-spacing: -.02em; font-weight: 700; }
+    h3 { font-size: var(--fs-6); line-height: 1.2; letter-spacing: -.01em; font-weight: 600; }
+    .view-head .head-note { max-width: 460px; color: var(--muted); font-size: var(--fs-3); text-align: right; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+    .filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .filter {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid var(--line); background: transparent;
+      padding: 8px 12px; border-radius: var(--radius-sm);
+      font-size: 12px; color: var(--ink-soft);
+    }
+    .filter .count { font-family: var(--font-mono); font-size: 10px; color: var(--muted); }
+    .filter:hover { background: var(--surface-2); }
+    .filter.is-active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+    .filter.is-active .count { color: color-mix(in srgb, var(--parchment) 72%, transparent); }
+    .search {
+      display: flex; align-items: center; gap: 8px;
+      min-width: 220px; padding: 8px 12px;
+      border: 1px solid var(--line); border-radius: var(--radius-sm);
+      background: transparent;
+    }
+    .search svg { width: 15px; height: 15px; stroke: var(--muted); fill: none; stroke-width: 1.8; flex: 0 0 15px; }
+    .search input { border: 0; outline: 0; background: transparent; width: 100%; font-size: 12px; }
+    .search input::placeholder { color: var(--muted); }
+
+    /* Salon */
+    .salon-grid { display: grid; grid-template-columns: minmax(0, 1fr) 404px; gap: 24px; align-items: start; }
+    .floor-meta { display: flex; align-items: center; gap: 16px; padding-bottom: 4px; }
+    .floor-meta .meta-item { font-size: 11px; color: var(--muted); }
+    .floor-meta .meta-item strong { color: var(--ink); font-family: var(--font-ui); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .table-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .empty-room { grid-column: 1 / -1; padding: 40px 20px; border: 1px dashed var(--line-strong); text-align: center; color: var(--muted); border-radius: var(--radius-md); }
+
+    .table-card {
+      position: relative;
+      min-height: 158px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 12px;
+      border: 5px solid var(--wood);
+      border-radius: 10px;
+      background-color: var(--felt-800);
+      background-image:
+        radial-gradient(circle at 11px 11px, var(--pocket) 0 5px, transparent 6px),
+        radial-gradient(circle at calc(100% - 11px) 11px, var(--pocket) 0 5px, transparent 6px),
+        radial-gradient(circle at 11px calc(100% - 11px), var(--pocket) 0 5px, transparent 6px),
+        radial-gradient(circle at calc(100% - 11px) calc(100% - 11px), var(--pocket) 0 5px, transparent 6px),
+        linear-gradient(145deg, color-mix(in srgb, var(--white) 4.5%, transparent), transparent 48%),
+        linear-gradient(180deg, var(--felt-700), var(--felt-900));
+      color: var(--parchment);
+      text-align: left;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brass-bright) 27%, transparent), 0 10px 20px -18px color-mix(in srgb, var(--felt-950) 90%, transparent);
+      transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+      overflow: hidden;
+    }
+    .table-card:hover { transform: translateY(-2px); border-color: var(--brass); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brass-bright) 40%, transparent), 0 16px 24px -20px color-mix(in srgb, var(--felt-950) 95%, transparent); }
+    .table-card.is-selected { border-color: var(--brass-bright); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brass-bright) 50%, transparent), 0 0 0 2px var(--brass-bright), 0 16px 30px -24px color-mix(in srgb, var(--felt-950) 90%, transparent); }
+    .table-card.is-maintenance { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--parchment) 5.5%, transparent) 0 6px, transparent 6px 13px), linear-gradient(180deg, var(--wood-maint), var(--wood-maint-2)); border-color: var(--wood-dark); }
+    .table-card.is-reserved { background-image: linear-gradient(180deg, var(--felt-700), var(--felt-900)); }
+    .table-card::after { content: ""; position: absolute; inset: 5px; border: 1px solid color-mix(in srgb, var(--parchment) 7%, transparent); border-radius: 4px; pointer-events: none; }
+    .table-top { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .table-name { font-size: 12px; font-weight: 600; letter-spacing: 0.01em; text-transform: none; color: color-mix(in srgb, var(--parchment) 86%, transparent); }
+    .status-pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; font-size: 8px; line-height: 1; letter-spacing: 0.01em; text-transform: none; border: 1px solid color-mix(in srgb, var(--parchment) 20%, transparent); border-radius: var(--radius-xs); white-space: nowrap; }
+    .status-pill .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .status-free { color: var(--mint); border-color: color-mix(in srgb, var(--mint) 34%, transparent); }
+    .status-busy { color: var(--brass-bright); border-color: color-mix(in srgb, var(--brass-bright) 40%, transparent); }
+    .status-reserved { color: var(--slate-light); border-color: color-mix(in srgb, var(--slate-light) 38%, transparent); }
+    .status-maintenance { color: var(--clay); border-color: color-mix(in srgb, var(--clay) 38%, transparent); }
+    .table-center { position: relative; z-index: 1; margin: 12px 0 8px; }
+    .table-timer { display: block; font-family: var(--font-mono); font-size: 21px; line-height: 1; letter-spacing: -.055em; color: var(--parchment); }
+    .table-timer.is-free { font-family: var(--font-ui); font-size: 18px; font-weight: 700; letter-spacing: -.02em; color: var(--mint-soft); }
+    .table-timer.is-maintenance { font-family: var(--font-ui); font-size: 14px; font-weight: 600; letter-spacing: .01em; color: var(--clay); }
+    .table-sub { margin-top: 4px; font-size: 10px; color: color-mix(in srgb, var(--parchment) 68%, transparent); }
+    .table-bottom { position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+    .table-total { font-family: var(--font-mono); font-size: 13px; font-weight: 500; color: var(--parchment); }
+    .table-rate { font-family: var(--font-mono); font-size: 9px; color: color-mix(in srgb, var(--parchment) 68%, transparent); text-align: right; }
+    .table-foot { position: relative; z-index: 1; margin-top: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--parchment) 18%, transparent); font-size: 9px; letter-spacing: 0.01em; text-transform: none; color: color-mix(in srgb, var(--parchment) 62%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Session panel */
+    .session-panel {
+      position: sticky; top: 94px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-top: 3px solid var(--brass);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .panel-empty { padding: 36px 24px; text-align: center; }
+    .panel-empty .big-mark { width: 52px; height: 52px; margin: 0 auto 16px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line-strong); color: var(--muted); font-family: var(--font-mono); font-size: 20px; }
+    .panel-empty h2 { font-size: 18px; letter-spacing: -.01em; }
+    .panel-empty p { margin-top: 8px; color: var(--muted); font-size: 12px; }
+    .panel-head { padding: 20px 20px 16px; border-bottom: 1px solid var(--line); }
+    .panel-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .panel-title { display: grid; gap: 4px; }
+    .panel-title h2 { font-size: 22px; letter-spacing: -.03em; }
+    .panel-title .panel-rate { font-size: 11px; color: var(--muted); }
+    .panel-timer { margin: 16px 0 12px; display: flex; align-items: baseline; gap: 12px; }
+    .panel-timer strong { font-family: var(--font-mono); font-size: 34px; line-height: 1; letter-spacing: -.06em; font-weight: 500; }
+    .panel-timer span { font-size: 10px; letter-spacing: 0.01em; text-transform: none; color: var(--muted); }
+    .panel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 44px; padding: 8px 12px;
+      border: 1px solid transparent; border-radius: var(--radius-sm);
+      font-size: 12px; font-weight: 600; line-height: 1;
+      transition: background .16s ease, border-color .16s ease, color .16s ease;
+      white-space: nowrap;
+    }
+    .btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .btn-primary { background: var(--felt-800); border-color: var(--felt-800); color: var(--parchment); }
+    .btn-primary:hover { background: var(--felt-700); border-color: var(--felt-700); }
+    .btn-secondary { background: transparent; border-color: var(--line-strong); color: var(--ink); }
+    .btn-secondary:hover { background: var(--surface-2); }
+    .btn-ghost { background: transparent; border-color: transparent; color: var(--ink-soft); }
+    .btn-ghost:hover { background: var(--surface-2); }
+    .btn-danger { background: transparent; border-color: color-mix(in srgb, var(--red) 35%, transparent); color: var(--red); }
+    .btn-danger:hover { background: var(--red-soft); }
+    .btn-sm { min-height: 44px; padding: 4px 8px; font-size: 11px; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn:active, .icon-btn:active, .nav button:active, .filter:active, .add-btn:active, .modal-close:active { transform: translateY(1px); }
+    .panel-tabs { display: flex; gap: 20px; padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--surface); }
+    .tab {
+      position: relative; border: 0; background: transparent; padding: 12px 0 12px;
+      font-size: 12px; font-weight: 500; color: var(--muted);
+    }
+    .tab:hover { color: var(--ink); }
+    .tab.is-active { color: var(--ink); font-weight: 600; }
+    .tab.is-active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brass); }
+    .panel-body { padding: 16px 20px; max-height: calc(100dvh - 370px); overflow: auto; }
+    .panel-body::-webkit-scrollbar { width: 6px; }
+    .panel-body::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 10px; }
+    .panel-note { margin-bottom: 16px; padding: 12px 12px; border-left: 2px solid var(--brass); background: var(--brass-soft); font-size: 11px; color: var(--ink-soft); }
+    .consumption-list { display: grid; gap: 0; margin-bottom: 16px; border-top: 1px solid var(--line); }
+    .consumption-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .consumption-main { min-width: 0; }
+    .consumption-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .consumption-meta { margin-top: 4px; font-family: var(--font-ui); font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .consumption-side { display: flex; align-items: center; gap: 8px; }
+    .qty { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+    .qty button { width: 44px; height: 44px; border: 0; background: transparent; color: var(--ink-soft); font-size: 13px; line-height: 1; }
+    .qty button:hover { background: var(--surface-2); }
+    .qty span { min-width: 20px; text-align: center; font-family: var(--font-mono); font-size: 10px; }
+    .line-total { min-width: 52px; text-align: right; font-family: var(--font-mono); font-size: 11px; }
+    .remove-btn { width: 24px; height: 24px; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); }
+    .remove-btn:hover { color: var(--red); background: var(--red-soft); border-radius: var(--radius-xs); }
+    .remove-btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .empty-consumptions { padding: 20px 0 20px; text-align: center; color: var(--muted); font-size: 11px; border-bottom: 1px solid var(--line); }
+    .product-picker { margin-top: 16px; }
+    .picker-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+    .picker-head h3 { font-size: 12px; letter-spacing: .02em; }
+    .picker-head span { font-size: 10px; color: var(--muted); }
+    .product-list { display: grid; gap: 4px; }
+    .product-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .product-row:last-child { border-bottom: 0; }
+    .product-row .product-copy { min-width: 0; flex: 1; }
+    .product-row .product-copy strong { display: block; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .product-row .product-copy span { display: block; margin-top: 4px; font-family: var(--font-mono); font-size: 9px; color: var(--muted); }
+    .product-row .product-price { font-family: var(--font-mono); font-size: 10px; color: var(--ink-soft); }
+    .add-btn { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--line-strong); background: transparent; border-radius: var(--radius-sm); color: var(--ink); }
+    .add-btn:hover { background: var(--felt-800); border-color: var(--felt-800); color: var(--parchment); }
+    .add-btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; }
+    .account-lines { display: grid; gap: 0; margin: 4px 0 16px; }
+    .account-line { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+    .account-line span:last-child { font-family: var(--font-mono); }
+    .account-line.total { border-bottom: 0; padding-top: 16px; font-weight: 600; font-size: 14px; }
+    .account-line.total span:last-child { font-size: 18px; }
+    .panel-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 20px; border-top: 1px solid var(--line); background: var(--surface-2); }
+    .panel-total { display: grid; gap: 4px; }
+    .panel-total span { font-size: 9px; letter-spacing: 0.01em; text-transform: none; color: var(--muted); }
+    .panel-total strong { font-family: var(--font-mono); font-size: 20px; line-height: 1.1; font-weight: 500; }
+    .panel-footer .btn { min-width: 148px; }
+    .segmented { display: flex; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; margin-bottom: 12px; }
+    .segmented button { flex: 1; border: 0; background: transparent; padding: 8px 12px; font-size: 11px; color: var(--muted); }
+    .segmented button + button { border-left: 1px solid var(--line); }
+    .segmented button.is-active { background: var(--felt-800); color: var(--parchment); font-weight: 600; }
+    .field { display: grid; gap: 4px; margin-bottom: 12px; }
+    .field label { font-size: 10px; letter-spacing: 0.01em; text-transform: none; color: var(--muted); }
+    .field input, .field select, .field textarea {
+      width: 100%; min-height: 38px; padding: 8px 12px;
+      border: 1px solid var(--line); border-radius: var(--radius-sm);
+      background: var(--surface); color: var(--ink); outline: 0;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--brass); box-shadow: 0 0 0 2px var(--brass-soft); }
+    .field textarea { min-height: 76px; resize: vertical; }
+    .inline-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* Caja */
+    .stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .stat { padding: 16px; background: var(--surface-2); border: 1px solid var(--line); border-top: 2px solid var(--line-strong); border-radius: var(--radius-sm); }
+    .stat.is-expected { border-top-color: var(--brass); }
+    .stat.is-cash { border-top-color: var(--green); }
+    .stat.is-qr { border-top-color: var(--slate); }
+    .stat span { display: block; font-size: 9px; letter-spacing: 0.01em; text-transform: none; color: var(--muted); }
+    .stat strong { display: block; margin-top: 8px; font-family: var(--font-mono); font-size: 25px; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .stat small { display: block; margin-top: 8px; font-size: 10px; color: var(--muted); }
+    .caja-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
+    .panel + .panel { margin-top: 16px; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px; border-bottom: 1px solid var(--line); }
+    .panel-heading h2 { font-size: 13px; letter-spacing: .02em; }
+    .panel-heading .mono { font-size: 10px; color: var(--muted); }
+    .panel-pad { padding: 16px; }
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th { text-align: left; padding: 8px 16px; font-size: 9px; letter-spacing: 0.01em; text-transform: none; color: var(--muted); border-bottom: 1px solid var(--line); font-weight: 500; }
+    .data-table td { padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 12px; vertical-align: middle; }
+    .data-table tr:last-child td { border-bottom: 0; }
+    .data-table .num { text-align: right; font-family: var(--font-mono); font-size: 11px; white-space: nowrap; }
+    .data-table .negative { color: var(--red); }
+    .method-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--radius-xs); font-size: 9px; letter-spacing: 0.01em; text-transform: none; color: var(--ink-soft); }
+    .method-badge.cash { border-color: color-mix(in srgb, var(--green) 35%, transparent); background: var(--green-soft); color: var(--green); }
+    .method-badge.qr { border-color: color-mix(in srgb, var(--slate) 35%, transparent); background: var(--slate-soft); color: var(--slate); }
+    .method-badge.transfer { border-color: var(--line-strong); color: var(--ink-soft); }
+    .close-panel { border-top: 3px solid var(--brass); }
+    .close-panel .panel-pad { padding: 20px; }
+    .difference { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 12px 0 16px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+    .difference span { font-size: 10px; letter-spacing: 0.01em; text-transform: none; color: var(--muted); }
+    .difference strong { font-family: var(--font-mono); font-size: 18px; font-weight: 500; }
+    .difference.is-zero strong { color: var(--green); }
+    .difference.is-off strong { color: var(--red); }
+    .breakdown { display: grid; gap: 0; margin: 16px 0; }
+    .breakdown-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 11px; }
+    .breakdown-row:last-child { border-bottom: 0; }
+    .breakdown-row span:last-child { font-family: var(--font-mono); }
+    .closed-note { padding: 16px; background: var(--green-soft); border: 1px solid color-mix(in srgb, var(--green) 25%, transparent); color: var(--green); border-radius: var(--radius-sm); font-size: 12px; margin-bottom: 16px; }
+
+    /* Catalog */
+    .catalog-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .catalog-search { min-width: 260px; }
+    .catalog-table td strong { font-weight: 600; }
+    .stock-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; font-family: var(--font-ui); font-size: 9px; border: 1px solid var(--line); border-radius: var(--radius-xs); font-variant-numeric: tabular-nums; }
+    .stock-badge.low { color: var(--red); border-color: color-mix(in srgb, var(--red) 30%, transparent); background: var(--red-soft); }
+    .stock-badge.ok { color: var(--ink-soft); }
+    .catalog-actions { display: flex; gap: 8px; }
+    .link-btn { border: 0; background: transparent; color: var(--ink-soft); font-size: 11px; text-decoration: underline; text-underline-offset: 3px; }
+    .link-btn:hover { color: var(--ink); }
+
+    /* Reports */
+    .report-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .report-kpi { padding: 16px; background: transparent; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+    .report-kpi span { display: block; font-size: 9px; letter-spacing: 0.01em; text-transform: none; color: var(--muted); }
+    .report-kpi strong { display: block; margin-top: 8px; font-family: var(--font-mono); font-size: 26px; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .report-kpi small { display: block; margin-top: 8px; font-size: 10px; color: var(--muted); }
+    .report-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .65fr); gap: 20px; align-items: start; }
+    .chart-panel { padding: 20px; }
+    .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 20px; }
+    .chart-head h2 { font-size: 14px; }
+    .chart-head span { font-size: 10px; color: var(--muted); }
+    .bar-chart { display: flex; align-items: flex-end; gap: 8px; height: 210px; padding-top: 12px; border-bottom: 1px solid var(--line); }
+    .bar-col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; height: 100%; }
+    .bar { width: 100%; min-height: 4px; background: var(--felt-700); border-radius: 2px 2px 0 0; position: relative; }
+    .bar.highlight { background: var(--brass); }
+    .bar-label { font-family: var(--font-ui); font-size: 9px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .bar-value { font-family: var(--font-mono); font-size: 8px; color: var(--ink-soft); opacity: 0; }
+    .bar-col:hover .bar-value { opacity: 1; }
+    .report-list { display: grid; gap: 0; }
+    .report-list-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+    .report-list-row:last-child { border-bottom: 0; }
+    .report-list-row .mono { font-size: 10px; color: var(--ink-soft); }
+    .mix-bar { display: flex; height: 10px; border-radius: 2px; overflow: hidden; margin: 12px 0; }
+    .mix-bar span { display: block; height: 100%; }
+    .mix-legend { display: grid; gap: 8px; margin-top: 12px; }
+    .mix-legend-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 11px; }
+    .mix-legend-row .left { display: flex; align-items: center; gap: 8px; }
+    .swatch { width: 8px; height: 8px; border-radius: 1px; }
+    .insight { margin-top: 16px; padding: 12px; border-left: 2px solid var(--brass); background: var(--brass-soft); font-size: 11px; color: var(--ink-soft); }
+
+    /* Status bar */
+    .statusbar { margin-top: auto; display: flex; justify-content: space-between; gap: 16px; padding: 8px 28px; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.01em; text-transform: none; color: var(--muted); }
+
+    /* Modal */
+    .modal-layer { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--felt-950) 64%, transparent); backdrop-filter: blur(3px); }
+    .modal-layer[hidden] { display: none; }
+    .modal {
+      width: min(560px, 100%); max-height: calc(100dvh - 36px); overflow: auto;
+      background: var(--surface); border-top: 4px solid var(--brass);
+      border-radius: var(--radius-md); box-shadow: 0 30px 70px -30px color-mix(in srgb, var(--black) 70%, transparent);
+    }
+    .modal.is-wide { width: min(760px, 100%); }
+    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 20px 16px; border-bottom: 1px solid var(--line); }
+    .modal-head h2 { font-size: 20px; letter-spacing: -.02em; }
+    .modal-head p { margin-top: 4px; font-size: 11px; color: var(--muted); }
+    .modal-body { padding: 20px 20px; }
+    .modal-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 16px 20px; border-top: 1px solid var(--line); background: var(--surface-2); }
+    .modal-close { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line); background: transparent; border-radius: var(--radius-sm); color: var(--muted); }
+    .modal-close:hover { color: var(--ink); background: var(--surface-2); }
+    .modal-close svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .pay-total { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px; margin-bottom: 16px; background: var(--felt-900); color: var(--parchment); border-radius: var(--radius-sm); }
+    .pay-total span { font-size: 10px; letter-spacing: 0.01em; text-transform: none; color: color-mix(in srgb, var(--parchment) 60%, transparent); }
+    .pay-total strong { font-family: var(--font-mono); font-size: 28px; line-height: 1; font-weight: 500; }
+    .method-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .method-btn { display: grid; gap: 4px; padding: 12px; border: 1px solid var(--line); background: transparent; border-radius: var(--radius-sm); text-align: left; }
+    .method-btn strong { font-size: 12px; }
+    .method-btn span { font-size: 9px; color: var(--muted); }
+    .method-btn.is-active { border-color: var(--brass); background: var(--brass-soft); }
+    .method-btn:hover { background: var(--surface-2); }
+    .quick-cash { display: flex; gap: 8px; flex-wrap: wrap; margin: -4px 0 16px; }
+    .quick-cash button { border: 1px solid var(--line); background: transparent; border-radius: var(--radius-xs); padding: 4px 8px; font-family: var(--font-mono); font-size: 10px; color: var(--ink-soft); }
+    .quick-cash button:hover { background: var(--surface-2); }
+    .payment-lines { display: grid; gap: 8px; margin-bottom: 12px; }
+    .payment-line { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+    .payment-line .mono { font-size: 11px; }
+    .payment-line button { border: 0; background: transparent; color: var(--muted); }
+    .payment-line button:hover { color: var(--red); }
+    .remaining { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 12px; }
+    .remaining strong { font-family: var(--font-mono); }
+    .receipt { text-align: center; padding: 12px 0; }
+    .receipt-mark { width: 52px; height: 52px; margin: 0 auto 12px; display: grid; place-items: center; border-radius: 50%; background: var(--green-soft); color: var(--green); border: 1px solid color-mix(in srgb, var(--green) 30%, transparent); }
+    .receipt-mark svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 2; }
+    .receipt h2 { font-size: 22px; }
+    .receipt p { margin-top: 8px; color: var(--muted); font-size: 12px; }
+    .receipt-total { margin: 16px auto; max-width: 260px; padding: 12px; background: var(--surface-2); border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 22px; }
+
+    /* Login */
+    .login-layer { position: fixed; inset: 0; z-index: 120; display: grid; grid-template-columns: 1.05fr .95fr; background: var(--felt-950); }
+    .login-layer[hidden] { display: none; }
+    .login-brand { position: relative; overflow: hidden; padding: 40px; display: flex; flex-direction: column; justify-content: space-between; color: var(--parchment); background: radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--felt-600) 50%, transparent), transparent 45%), linear-gradient(145deg, var(--felt-900), var(--felt-950)); }
+    .login-brand::after { content: "8"; position: absolute; right: -30px; bottom: -80px; font-family: var(--font-mono); font-size: 420px; line-height: 1; color: color-mix(in srgb, var(--parchment) 4%, transparent); pointer-events: none; }
+    .login-brand .brand { padding: 0; border: 0; position: relative; z-index: 1; }
+    .login-brand .brand-mark { width: 36px; height: 36px; flex-basis: 36px; font-size: 16px; }
+    .login-copy { position: relative; z-index: 1; max-width: 520px; }
+    .login-copy .eyebrow { color: color-mix(in srgb, var(--parchment) 50%, transparent); }
+    .login-copy h1 { margin-top: 8px; font-size: clamp(36px, 5vw, 64px); line-height: .95; letter-spacing: -.05em; color: var(--parchment); }
+    .login-copy p { margin-top: 20px; max-width: 380px; color: color-mix(in srgb, var(--parchment) 62%, transparent); font-size: 13px; line-height: 1.6; }
+    .login-foot { position: relative; z-index: 1; font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.01em; text-transform: none; color: color-mix(in srgb, var(--parchment) 35%, transparent); }
+    .login-panel { display: grid; place-items: center; padding: 32px; background: var(--surface); }
+    .login-card { width: min(380px, 100%); }
+    .login-card .eyebrow { color: var(--muted); }
+    .login-card h2 { margin-top: 8px; font-size: 28px; letter-spacing: -.03em; }
+    .login-card > p { margin-top: 8px; color: var(--muted); font-size: 12px; }
+    .login-form { margin-top: 24px; }
+    .login-form .btn { width: 100%; min-height: 48px; }
+    .login-hint { margin-top: 12px; padding: 12px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); font-size: 10px; color: var(--muted); line-height: 1.5; }
+
+    /* Toast */
+    .toast-stack { position: fixed; right: 22px; bottom: 22px; z-index: 160; display: grid; gap: 8px; width: min(340px, calc(100% - 44px)); }
+    .toast { display: flex; gap: 8px; padding: 12px 12px; background: var(--felt-900); color: var(--parchment); border: 1px solid color-mix(in srgb, var(--parchment) 12%, transparent); border-top: 2px solid var(--brass); border-radius: var(--radius-xs); box-shadow: 0 18px 40px -24px color-mix(in srgb, var(--black) 80%, transparent); font-size: 11px; line-height: 1.4; animation: toast-in .2s ease-out; }
+    .toast.is-error { border-top-color: var(--red); }
+    .toast.is-ok { border-top-color: var(--mint); }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Responsive */
+    @media (max-width: 1360px) {
+      .table-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .salon-grid { grid-template-columns: minmax(0, 1fr) 370px; }
+    }
+    @media (max-width: 1120px) {
+      .app { padding-left: 76px; }
+      .rail { width: 76px; }
+      .brand { padding: 20px 0; justify-content: center; }
+      .brand-word, .nav-label, .nav-count, .user-meta, .rail-version { display: none; }
+      .nav { padding: 16px 8px; }
+      .nav button { justify-content: center; padding: 12px 0; border-left-width: 0; border-bottom: 3px solid transparent; border-radius: var(--radius-sm); }
+      .nav button.is-active { border-left-color: transparent; border-bottom-color: var(--brass-bright); }
+      .rail-bottom { padding: 12px 8px; }
+      .user-btn { justify-content: center; padding: 8px; }
+      .salon-grid { grid-template-columns: 1fr; }
+      .session-panel { position: static; }
+      .panel-body { max-height: none; }
+      .caja-grid, .report-grid { grid-template-columns: 1fr; }
+      .stat-grid, .report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 860px) {
+      .topbar { padding: 12px 16px; }
+      .view { padding: 20px 16px; }
+      .statusbar { padding: 8px 16px; }
+      .table-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .topbar-right .clock { display: none; }
+      .login-layer { grid-template-columns: 1fr; }
+      .login-brand { display: none; }
+    }
+    @media (max-width: 720px) {
+      .app { display: block; padding-left: 0; padding-bottom: 68px; }
+      .rail { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; top: auto; width: auto; height: 64px; flex-direction: row; border-right: 0; border-top: 1px solid color-mix(in srgb, var(--parchment) 12%, transparent); }
+      .brand, .rail-bottom { display: none; }
+      .nav { flex: 1; display: flex; padding: 0 8px; gap: 4px; align-items: stretch; }
+      .nav button { flex: 1; flex-direction: column; gap: 4px; font-size: 9px; padding: 8px 4px; border-bottom-width: 2px; }
+      .nav button svg { width: 17px; height: 17px; }
+      .nav-label { display: block; }
+      .nav-count { display: none; }
+      .topbar { min-height: 62px; }
+      .branch-switch small { display: none; }
+      .branch-switch strong { font-size: 12px; }
+      .shift-chip { padding: 8px 8px; }
+      .shift-chip .mono { display: none; }
+      .view-head { align-items: flex-start; flex-direction: column; }
+      .view-head .head-note { text-align: left; }
+      .table-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+      .table-card { min-height: 142px; padding: 12px; border-width: 4px; }
+      .table-timer { font-size: 18px; }
+      .table-name { font-size: 10px; }
+      .status-pill { font-size: 7px; padding: 4px 4px; }
+      .stat-grid, .report-kpis { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .stat strong, .report-kpi strong { font-size: 20px; }
+      .data-table th, .data-table td { padding-left: 12px; padding-right: 12px; }
+      .method-grid { grid-template-columns: 1fr; }
+      .modal-layer { padding: 12px; align-items: end; }
+      .modal { max-height: calc(100dvh - 20px); }
+    }
+
+    /* Taller de billar industrial */
+    h1, h2, h3, .brand-word strong, .table-name, .panel-title h2, .panel-heading h2,
+    .ticket-title, .discount-method strong {
+      font-family: var(--font-display);
+    }
+    h1 {
+      text-transform: uppercase;
+      font-size: clamp(40px, 4.2vw, 62px);
+      line-height: .9;
+      letter-spacing: .012em;
+      font-weight: 700;
+    }
+    h2 { font-weight: 600; letter-spacing: .015em; }
+    .view-head .head-note { font-family: var(--font-ui); }
+    .eyebrow { font-family: var(--font-mono); letter-spacing: .1em; text-transform: uppercase; font-size: 9px; }
+
+    .rail {
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,.022) 0 1px, transparent 1px 7px),
+        linear-gradient(180deg, #1b120c 0%, #0e0906 58%, #1c130d 100%);
+      border-right-color: color-mix(in srgb, var(--brass) 22%, transparent);
+    }
+    .rail::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(90deg, rgba(0,0,0,.32), transparent 22%, transparent 78%, rgba(0,0,0,.3));
+    }
+    .brand { position: relative; z-index: 1; }
+    .brand-mark {
+      border-radius: 2px;
+      background: var(--brass);
+      color: var(--felt-950);
+      border: 0;
+      font-family: var(--font-display);
+      font-size: 25px;
+      font-weight: 700;
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--brass-bright) 56%, transparent), 0 3px 0 #6e4a1d;
+    }
+    .brand-word strong {
+      font-size: 21px;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      line-height: .9;
+    }
+    .brand-word span { font-family: var(--font-mono); letter-spacing: .08em; text-transform: uppercase; font-size: 8px; color: color-mix(in srgb, var(--parchment) 72%, transparent); }
+    .nav { position: relative; z-index: 1; }
+    .nav button { font-family: var(--font-ui); font-size: 13px; }
+    .nav button.is-active {
+      background: linear-gradient(90deg, color-mix(in srgb, var(--brass) 18%, transparent), transparent);
+      border-left-color: var(--brass-bright);
+    }
+    .nav-count { color: color-mix(in srgb, var(--parchment) 48%, transparent); }
+    .rail-bottom { position: relative; z-index: 1; }
+    .avatar { border-radius: 2px; background: var(--brass); color: var(--felt-950); }
+    .user-btn { border-radius: 2px; }
+    .rail-version { color: color-mix(in srgb, var(--parchment) 34%, transparent); }
+
+    .topbar { background: color-mix(in srgb, var(--paper) 94%, transparent); }
+    .branch-switch .pin { border-radius: 2px; border-color: var(--line-strong); color: var(--brass); }
+    .branch-switch small { font-family: var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+    .branch-switch strong { font-size: 14px; }
+    .local-status {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 8px;
+      border: 1px solid var(--line);
+      background: color-mix(in srgb, var(--green) 8%, transparent);
+      color: var(--green);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: .04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .local-status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+    .shift-chip { border-radius: 2px; }
+    .shift-state { font-family: var(--font-mono); font-size: 9px; letter-spacing: .05em; text-transform: uppercase; }
+
+    .table-card {
+      border-width: 6px;
+      border-color: var(--wood);
+      border-radius: 4px;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brass-bright) 34%, transparent), 0 12px 22px -19px color-mix(in srgb, var(--felt-950) 95%, transparent);
+    }
+    .table-card::before {
+      content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+      background: repeating-linear-gradient(90deg, rgba(255,255,255,.022) 0 1px, transparent 1px 5px);
+      opacity: .8;
+    }
+    .table-card:hover { border-color: color-mix(in srgb, var(--brass) 68%, var(--wood)); }
+    .table-name { text-transform: uppercase; letter-spacing: .08em; color: color-mix(in srgb, var(--parchment) 78%, transparent); }
+    .table-timer { font-size: 25px; font-weight: 500; }
+    .table-timer.is-free { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .06em; font-size: 22px; }
+    .table-total { color: var(--brass-bright); }
+    .table-foot { border-top-style: dashed; }
+
+    .session-panel {
+      border: 1px solid color-mix(in srgb, var(--ink) 24%, transparent);
+      border-top: 6px solid var(--brass);
+      border-radius: 2px;
+      box-shadow: 8px 8px 0 color-mix(in srgb, var(--ink) 9%, transparent);
+      background:
+        linear-gradient(180deg, color-mix(in srgb, var(--brass) 4%, transparent), transparent 120px),
+        var(--surface);
+    }
+    .session-panel::before {
+      content: ""; position: absolute; top: 0; left: 0; right: 0; height: 6px;
+      background: repeating-linear-gradient(90deg, transparent 0 11px, color-mix(in srgb, var(--brass-bright) 42%, transparent) 11px 15px);
+      pointer-events: none;
+    }
+    .panel-title h2 { text-transform: uppercase; letter-spacing: .025em; font-size: 28px; }
+    .panel-timer strong { font-size: 36px; color: var(--felt-800); }
+    .panel-timer span { font-family: var(--font-mono); font-size: 9px; text-transform: uppercase; letter-spacing: .06em; }
+    .panel-actions .btn { min-height: 40px; }
+    .panel-footer { background: color-mix(in srgb, var(--brass) 8%, var(--surface-2)); border-top-style: dashed; }
+    .panel-total strong { font-size: 24px; color: var(--felt-800); }
+    .btn { border-radius: 2px; }
+    .btn-primary { background: var(--felt-800); border-color: var(--felt-800); color: var(--parchment); }
+    .btn-primary:hover { background: var(--felt-700); border-color: var(--felt-700); }
+    .btn-secondary { border-color: var(--line-strong); }
+    .filter { border-radius: 2px; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: .03em; }
+    .filter.is-active { background: var(--felt-800); border-color: var(--felt-800); color: var(--parchment); }
+    .search { border-radius: 2px; background: color-mix(in srgb, var(--surface) 82%, transparent); }
+
+    .account-lines { border-top: 1px dashed var(--line-strong); }
+    .account-line { padding: 10px 0; }
+    .account-line.total { border-top: 1px solid var(--line-strong); margin-top: 4px; }
+    .account-line.total span:last-child { color: var(--felt-800); }
+    .discount-list { display: grid; gap: 8px; margin: 4px 0 16px; }
+    .discount-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 9px 10px;
+      background: color-mix(in srgb, var(--red) 7%, var(--surface));
+      border: 1px dashed color-mix(in srgb, var(--red) 34%, transparent);
+      border-radius: 2px;
+    }
+    .discount-item strong { display: block; font-size: 11px; }
+    .discount-item small { display: block; font-family: var(--font-mono); font-size: 9px; color: var(--muted); margin-top: 2px; }
+    .discount-item .amount { font-family: var(--font-mono); color: var(--red); white-space: nowrap; }
+    .discount-item button { border: 0; background: transparent; color: var(--muted); }
+    .discount-item button:hover { color: var(--red); }
+    .discount-cta {
+      width: 100%; min-height: 42px; margin-bottom: 14px;
+      border: 1px dashed color-mix(in srgb, var(--brass) 62%, transparent);
+      background: color-mix(in srgb, var(--brass) 8%, transparent);
+      color: var(--ink);
+      font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: .05em;
+    }
+    .discount-cta:hover { background: color-mix(in srgb, var(--brass) 14%, transparent); }
+    .discount-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    .discount-method {
+      min-height: 118px; padding: 14px;
+      border: 1px solid var(--line); background: var(--surface-2);
+      display: flex; flex-direction: column; align-items: flex-start; gap: 5px; text-align: left;
+    }
+    .discount-method:hover { border-color: var(--brass); }
+    .discount-method.is-active { border-color: var(--brass); background: color-mix(in srgb, var(--brass) 12%, var(--surface)); }
+    .discount-method .tag { font-family: var(--font-mono); font-size: 8px; text-transform: uppercase; letter-spacing: .07em; color: var(--brass); }
+    .discount-method strong { font-size: 26px; line-height: .9; letter-spacing: .02em; }
+    .discount-method small { color: var(--muted); font-size: 11px; line-height: 1.35; }
+
+    .counter-grid { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 24px; align-items: start; }
+    .shelf {
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      box-shadow: 6px 6px 0 color-mix(in srgb, var(--ink) 7%, transparent);
+    }
+    .shelf-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+    .shelf-head h2 { font-size: 18px; text-transform: uppercase; letter-spacing: .04em; }
+    .shelf-head span { font-family: var(--font-mono); font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .shelf-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px dashed var(--line); }
+    .shelf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 16px; }
+    .shelf-item {
+      position: relative; min-height: 122px; padding: 14px;
+      display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
+      border: 1px solid var(--line); background: var(--surface-2);
+      text-align: left; color: var(--ink);
+      transition: border-color .16s ease, transform .16s ease, background .16s ease;
+    }
+    .shelf-item:hover { transform: translateY(-2px); border-color: var(--brass); background: var(--surface); }
+    .shelf-item:disabled { opacity: .45; cursor: not-allowed; }
+    .shelf-item .cat { font-family: var(--font-mono); font-size: 8px; color: var(--brass); text-transform: uppercase; letter-spacing: .07em; }
+    .shelf-item strong { display: block; margin-top: 8px; font-size: 13px; line-height: 1.25; }
+    .shelf-item .stock { margin-top: 8px; font-family: var(--font-mono); font-size: 9px; color: var(--muted); }
+    .shelf-item .price { position: absolute; right: 14px; bottom: 12px; font-family: var(--font-mono); font-size: 13px; color: var(--felt-800); }
+    .shelf-item .plus { position: absolute; right: 12px; top: 12px; width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid var(--line-strong); color: var(--brass); }
+    .sale-ticket {
+      position: sticky; top: 94px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-top: 6px solid var(--brass);
+      box-shadow: 8px 8px 0 color-mix(in srgb, var(--ink) 8%, transparent);
+      display: flex; flex-direction: column; min-height: 420px; max-height: calc(100dvh - 150px);
+    }
+    .ticket-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 18px 12px; border-bottom: 1px dashed var(--line-strong); }
+    .ticket-title { font-size: 30px; line-height: .9; text-transform: uppercase; letter-spacing: .03em; }
+    .ticket-head small { display: block; margin-top: 4px; font-family: var(--font-mono); font-size: 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .ticket-stamp { padding: 5px 7px; border: 1px solid var(--line-strong); font-family: var(--font-mono); font-size: 8px; text-transform: uppercase; color: var(--muted); }
+    .ticket-body { padding: 8px 18px; overflow: auto; flex: 1; }
+    .sale-line { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 11px 0; border-bottom: 1px dashed var(--line); }
+    .sale-line strong { font-size: 12px; }
+    .sale-line small { display: block; margin-top: 3px; font-family: var(--font-mono); font-size: 9px; color: var(--muted); }
+    .sale-line .amount { font-family: var(--font-mono); font-size: 12px; text-align: right; }
+    .sale-line .qty { display: inline-flex; align-items: center; gap: 6px; grid-column: 1 / -1; justify-self: start; }
+    .sale-line .qty button { width: 24px; height: 24px; border: 1px solid var(--line); background: transparent; color: var(--ink-soft); line-height: 1; }
+    .sale-line .qty span { min-width: 18px; text-align: center; font-family: var(--font-mono); font-size: 10px; }
+    .sale-empty { padding: 42px 10px; text-align: center; color: var(--muted); font-size: 12px; }
+    .sale-empty .big-mark { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto 12px; border: 1px solid var(--line-strong); color: var(--brass); font-family: var(--font-display); font-size: 24px; }
+    .ticket-total { padding: 14px 18px; border-top: 1px solid var(--line-strong); background: color-mix(in srgb, var(--brass) 7%, var(--surface-2)); }
+    .ticket-total-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+    .ticket-total-row span { font-family: var(--font-mono); font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .ticket-total-row strong { font-family: var(--font-mono); font-size: 24px; color: var(--felt-800); }
+    .ticket-actions { display: grid; gap: 8px; padding: 14px 18px 18px; }
+    .ticket-actions .btn { width: 100%; }
+    .ticket-meta { display: flex; justify-content: space-between; gap: 12px; padding: 10px 18px; border-top: 1px dashed var(--line); font-family: var(--font-mono); font-size: 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+
+    .login-brand { background: radial-gradient(circle at 28% 16%, color-mix(in srgb, var(--brass) 18%, transparent), transparent 46%), linear-gradient(145deg, #171009, #07140e 60%, #030906); }
+    .login-copy h1 { font-family: var(--font-display); font-size: clamp(52px, 6vw, 82px); text-transform: uppercase; letter-spacing: .01em; line-height: .86; }
+    .login-card h2 { font-size: 36px; text-transform: uppercase; letter-spacing: .02em; }
+    .login-hint { border-radius: 2px; }
+    .modal { border-radius: 2px; border-top-width: 6px; }
+    .modal-head h2 { text-transform: uppercase; letter-spacing: .03em; }
+    .receipt-total { color: var(--felt-800); }
+    .pay-total strong { color: var(--brass-bright); }
+
+
+    .negative { color: var(--red); }
+    .checkout-lines { margin-bottom: 16px; border-top: 1px dashed var(--line-strong); }
+    .checkout-lines .account-line { padding: 9px 0; }
+    .checkout-lines .account-line.total { border-top: 1px solid var(--line-strong); }
+    .checkout-discount { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px dashed var(--line-strong); }
+    .checkout-discount .method-grid { margin-bottom: 8px; }
+    .discount-manual { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; margin-top: 10px; }
+    .discount-manual .field { margin-bottom: 0; }
+    .discount-applied {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+      margin-top: 10px; padding: 10px 12px;
+      border: 1px dashed color-mix(in srgb, var(--red) 42%, transparent);
+      background: color-mix(in srgb, var(--red) 8%, transparent);
+      color: var(--ink-soft); font-size: 11px;
+    }
+    .discount-applied strong { font-family: var(--font-mono); color: var(--red); font-size: 14px; }
+
+    @media (max-width: 1180px) {
+      .counter-grid { grid-template-columns: minmax(0, 1fr) 340px; }
+      .shelf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 960px) {
+      .counter-grid { grid-template-columns: 1fr; }
+      .sale-ticket { position: static; max-height: none; }
+      .shelf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .local-status { display: none; }
+      .topbar { gap: 8px; padding: 10px 12px; }
+      .branch-switch { gap: 0; }
+      .branch-switch .pin { display: none; }
+      .branch-switch strong { font-size: 13px; }
+      .topbar-right { gap: 8px; }
+      .shift-chip { padding: 6px 8px; gap: 6px; }
+      .shift-chip .btn-sm { min-height: 34px; padding: 4px 6px; }
+      .icon-btn { width: 32px; height: 32px; }
+      .counter-grid { gap: 16px; }
+      .shelf-head, .shelf-toolbar, .shelf-grid { padding-left: 12px; padding-right: 12px; }
+      .shelf-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .shelf-item { min-height: 112px; padding: 11px; }
+      .discount-methods { grid-template-columns: 1fr; }
+      .discount-method { min-height: 86px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+
+  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M7 9h.01M17 15h.01"/></symbol>
+    <symbol id="i-bottle" viewBox="0 0 24 24"><path d="M10 3h4v5l2 3v9a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-9l2-3V3Z"/><path d="M9 13h6"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7V5Z"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 21c.7-4 3.2-6 7-6s6.3 2 7 6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v5M12 17h.01"/></symbol>
+    <symbol id="i-counter" viewBox="0 0 24 24"><path d="M3 9h18M5 9v11h14V9M8 9V5h8v4M8 14h3M15 14h1"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V5a2 2 0 0 1 2-2h7l9 9-9 9-9-9Z"/><circle cx="8" cy="8" r="1.3"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3Z"/><path d="M8 7h8M8 11h8M8 15h5"/></symbol>
+  </svg>
+
+  <div class="app">
+    <aside class="rail" aria-label="Navegación principal">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">8</span>
+        <span class="brand-word"><strong>Salón 8</strong><span>POS local · sin internet</span></span>
+      </div>
+      <nav class="nav">
+        <button class="is-active" data-view="salon" aria-current="page">
+          <svg aria-hidden="true"><use href="#i-grid"></use></svg><span class="nav-label">Salón</span><span class="nav-count" id="nav-table-count">12</span>
+        </button>
+        <button data-view="mostrador">
+          <svg aria-hidden="true"><use href="#i-counter"></use></svg><span class="nav-label">Mostrador</span><span class="nav-count" id="nav-sale-count">0</span>
+        </button>
+        <button data-view="caja">
+          <svg aria-hidden="true"><use href="#i-cash"></use></svg><span class="nav-label">Caja</span><span class="nav-count" id="nav-shift-state">Abierta</span>
+        </button>
+        <button data-view="productos">
+          <svg aria-hidden="true"><use href="#i-bottle"></use></svg><span class="nav-label">Productos</span><span class="nav-count">8</span>
+        </button>
+        <button data-view="reportes">
+          <svg aria-hidden="true"><use href="#i-chart"></use></svg><span class="nav-label">Reportes</span>
+        </button>
+      </nav>
+      <div class="rail-bottom">
+        <button class="user-btn" data-action="logout" aria-label="Cerrar sesión de María Quispe">
+          <span class="avatar">MQ</span>
+          <span class="user-meta"><strong>María Quispe</strong><span>Cajera · Turno mañana</span></span>
+        </button>
+        <div class="rail-version"><span>SQLite local</span><span>v1.0</span></div>
+      </div>
+    </aside>
+
+    <div class="shell">
+      <header class="topbar">
+        <div class="branch-switch">
+          <span class="pin"><svg aria-hidden="true"><use href="#i-pin"></use></svg></span>
+          <span><small>Local único</small><strong>Salón 8 · Centro</strong></span>
+        </div>
+        <div class="topbar-right">
+          <span class="local-status"><span class="dot"></span>Sin conexión</span>
+          <div class="shift-chip" id="shift-chip">
+            <span class="shift-state"><span class="state-square"></span><span id="shift-label">Turno abierto</span></span>
+            <span class="mono" id="shift-expected">Bs 70.00 esperado</span>
+            <button class="btn btn-ghost btn-sm" data-action="close-shift" id="shift-action">Cerrar</button>
+          </div>
+          <span class="clock mono" id="clock">18:42</span>
+          <button class="icon-btn" type="button" aria-label="Abrir menú de usuario" data-action="logout"><svg aria-hidden="true"><use href="#i-user"></use></svg></button>
+        </div>
+      </header>
+
+      <main id="main">
+        <section class="view is-active" id="view-salon" aria-labelledby="salon-title">
+          <div class="salon-grid">
+            <div class="floor">
+              <div class="view-head">
+                <div>
+                  
+                  <h1 id="salon-title">Mesas</h1>
+                </div>
+                <div class="floor-meta">
+                  <span class="meta-item"><strong id="floor-busy">3</strong> ocupadas</span>
+                  <span class="meta-item"><strong id="floor-free">7</strong> libres</span>
+                  <span class="meta-item"><strong id="floor-reserved">1</strong> reservada</span>
+                </div>
+              </div>
+              <div class="toolbar">
+                <div class="filters" role="group" aria-label="Filtrar mesas">
+                  <button class="filter is-active" data-filter="all">Todas <span class="count" data-count="all">12</span></button>
+                  <button class="filter" data-filter="free">Libres <span class="count" data-count="free">7</span></button>
+                  <button class="filter" data-filter="busy">Ocupadas <span class="count" data-count="busy">3</span></button>
+                  <button class="filter" data-filter="reserved">Reservadas <span class="count" data-count="reserved">1</span></button>
+                  <button class="filter" data-filter="maintenance">Mantenimiento <span class="count" data-count="maintenance">1</span></button>
+                </div>
+                <label class="search" for="table-search">
+                  <svg aria-hidden="true"><use href="#i-search"></use></svg>
+                  <input id="table-search" type="search" placeholder="Buscar mesa..." autocomplete="off">
+                </label>
+              </div>
+              <div class="table-grid" id="table-grid" aria-live="polite"></div>
+            </div>
+            <aside class="session-panel" id="session-panel" aria-label="Detalle de la mesa seleccionada"></aside>
+          </div>
+        </section>
+
+        <section class="view" id="view-mostrador" aria-labelledby="mostrador-title">
+          <div class="view-head">
+            <div><h1 id="mostrador-title">Mostrador</h1></div>
+            <p class="head-note">Venta directa de productos. No se suma a ninguna mesa: stock y caja se actualizan al cobrar.</p>
+          </div>
+          <div class="counter-grid">
+            <div class="shelf">
+              <div class="shelf-head"><h2>Vitrina</h2><span id="shelf-count">8 productos</span></div>
+              <div class="shelf-toolbar">
+                <div class="filters" role="group" aria-label="Filtrar productos del mostrador">
+                  <button class="filter is-active" data-sale-category="all">Todos</button>
+                  <button class="filter" data-sale-category="Bebidas">Bebidas</button>
+                  <button class="filter" data-sale-category="Snacks">Snacks</button>
+                  <button class="filter" data-sale-category="Cigarros">Cigarros</button>
+                </div>
+                <label class="search" for="sale-search">
+                  <svg aria-hidden="true"><use href="#i-search"></use></svg>
+                  <input id="sale-search" type="search" placeholder="Buscar producto..." autocomplete="off">
+                </label>
+              </div>
+              <div class="shelf-grid" id="shelf-grid"></div>
+            </div>
+            <aside class="sale-ticket" id="sale-ticket" aria-label="Comanda de venta"></aside>
+          </div>
+        </section>
+
+        <section class="view" id="view-caja" aria-labelledby="caja-title">
+          <div class="view-head">
+            <div><h1 id="caja-title">Caja</h1></div>
+            <p class="head-note">Cobros de mesas y mostrador, movimientos y cierre local. El efectivo esperado sale del cajón.</p>
+          </div>
+          <div id="caja-content"></div>
+        </section>
+
+        <section class="view" id="view-productos" aria-labelledby="productos-title">
+          <div class="view-head">
+            <div><h1 id="productos-title">Productos</h1></div>
+            <div class="inline-actions"><button class="btn btn-secondary" data-action="new-product"><svg aria-hidden="true"><use href="#i-plus"></use></svg>Nuevo producto</button></div>
+          </div>
+          <div class="panel">
+            <div class="catalog-toolbar" style="padding: 16px 16px 0">
+              <div class="filters" role="group" aria-label="Filtrar productos">
+                <button class="filter is-active" data-category="all">Todos</button>
+                <button class="filter" data-category="Bebidas">Bebidas</button>
+                <button class="filter" data-category="Snacks">Snacks</button>
+                <button class="filter" data-category="Cigarros">Cigarros</button>
+              </div>
+              <label class="search catalog-search" for="catalog-search">
+                <svg aria-hidden="true"><use href="#i-search"></use></svg>
+                <input id="catalog-search" type="search" placeholder="Buscar producto..." autocomplete="off">
+              </label>
+            </div>
+            <table class="data-table catalog-table">
+              <thead><tr><th>Producto</th><th>Categoría</th><th class="num">Precio</th><th class="num">Stock</th><th>Estado</th><th></th></tr></thead>
+              <tbody id="catalog-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="view" id="view-reportes" aria-labelledby="reportes-title">
+          <div class="view-head">
+            <div><h1 id="reportes-title">Reportes</h1></div>
+            <div class="inline-actions"><button class="btn btn-secondary" data-action="export-report">Exportar CSV</button></div>
+          </div>
+          <div class="report-kpis">
+            <div class="report-kpi"><span>Ventas del día</span><strong>Bs 245.50</strong><small>Mesas + mostrador</small></div>
+            <div class="report-kpi"><span>Tiempo facturado</span><strong>Bs 150.00</strong><small>31.5 h jugadas</small></div>
+            <div class="report-kpi"><span>Productos vendidos</span><strong>Bs 95.50</strong><small>48 unidades</small></div>
+            <div class="report-kpi"><span>Descuentos</span><strong>Bs 15.00</strong><small>1 tarjeta · 0 manual</small></div>
+          </div>
+          <div class="report-grid">
+            <div class="panel chart-panel">
+              <div class="chart-head"><h2>Ventas por hora</h2><span class="mono">16:00 — 23:00</span></div>
+              <div class="bar-chart" role="img" aria-label="Ventas por hora: 16h 18 Bs, 17h 31 Bs, 18h 46 Bs, 19h 52 Bs, 20h 38 Bs, 21h 29 Bs, 22h 21 Bs, 23h 10 Bs">
+                <div class="bar-col"><span class="bar-value">18</span><span class="bar" style="height:22%"></span><span class="bar-label">16</span></div>
+                <div class="bar-col"><span class="bar-value">31</span><span class="bar" style="height:38%"></span><span class="bar-label">17</span></div>
+                <div class="bar-col"><span class="bar-value">46</span><span class="bar" style="height:58%"></span><span class="bar-label">18</span></div>
+                <div class="bar-col"><span class="bar-value">52</span><span class="bar highlight" style="height:66%"></span><span class="bar-label">19</span></div>
+                <div class="bar-col"><span class="bar-value">38</span><span class="bar" style="height:48%"></span><span class="bar-label">20</span></div>
+                <div class="bar-col"><span class="bar-value">29</span><span class="bar" style="height:36%"></span><span class="bar-label">21</span></div>
+                <div class="bar-col"><span class="bar-value">21</span><span class="bar" style="height:26%"></span><span class="bar-label">22</span></div>
+                <div class="bar-col"><span class="bar-value">10</span><span class="bar" style="height:12%"></span><span class="bar-label">23</span></div>
+              </div>
+              <p class="insight" data-pretext>La hora pico fue 19:00. Las mesas de snooker aportaron el 38% de los ingresos por tiempo, aunque representan solo el 25% de las mesas.</p>
+            </div>
+            <div>
+              <div class="panel">
+                <div class="panel-heading"><h2>Métodos de pago</h2><span class="mono">Bs 245.50</span></div>
+                <div class="panel-pad">
+                  <div class="mix-bar" aria-hidden="true"><span style="width:62%;background:var(--green)"></span><span style="width:26%;background:var(--slate)"></span><span style="width:12%;background:var(--brass)"></span></div>
+                  <div class="mix-legend">
+                    <div class="mix-legend-row"><span class="left"><span class="swatch" style="background:var(--green)"></span>Efectivo</span><span class="mono">62%</span></div>
+                    <div class="mix-legend-row"><span class="left"><span class="swatch" style="background:var(--slate)"></span>QR</span><span class="mono">26%</span></div>
+                    <div class="mix-legend-row"><span class="left"><span class="swatch" style="background:var(--brass)"></span>Transferencia</span><span class="mono">12%</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-heading"><h2>Más vendidos</h2><span class="mono">Unidades</span></div>
+                <div class="panel-pad report-list">
+                  <div class="report-list-row"><span>Paceña 330 ml</span><span class="mono">18</span></div>
+                  <div class="report-list-row"><span>Coca-Cola 350 ml</span><span class="mono">14</span></div>
+                  <div class="report-list-row"><span>Papas fritas</span><span class="mono">11</span></div>
+                  <div class="report-list-row"><span>Agua mineral 600 ml</span><span class="mono">9</span></div>
+                  <div class="report-list-row"><span>Tabla mixta</span><span class="mono">6</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="statusbar">
+        <span>Salón 8 · Local único · BOB</span>
+        <span>SQLite local · Sin conexión · Datos de demostración</span>
+      </footer>
+    </div>
+  </div>
+
+  <div class="login-layer" id="login-layer" hidden>
+    <div class="login-brand">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">8</span><span class="brand-word"><strong>Salón 8</strong><span>POS local · sin internet</span></span></div>
+      <div class="login-copy">
+        
+        <h1>La mesa cobra.<br>Tú controlas.</h1>
+        <p>Mesas, tiempo, productos y caja en una sola instalación. Sin internet, sin servidores y sin depender de nadie.</p>
+      </div>
+      <div class="login-foot">Operación local / SQLite · Sin conexión</div>
+    </div>
+    <div class="login-panel">
+      <div class="login-card">
+        
+        <h2>Iniciar sesión</h2>
+        <p>Ingresa con tu cuenta local para abrir el salón.</p>
+        <form class="login-form" id="login-form">
+          <div class="field"><label for="login-user">Usuario local</label><input id="login-user" name="username" autocomplete="username" value="maria.quispe"></div>
+          <div class="field"><label for="login-pass">Contraseña</label><input id="login-pass" name="password" type="password" autocomplete="current-password" placeholder="••••••••"></div>
+          <button class="btn btn-primary" type="submit">Entrar al salón</button>
+        </form>
+        <p class="login-hint">Demo local: el acceso es simulado. En la app Flutter se valida contra SQLite, sin red ni backend remoto.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-layer" id="modal-layer" hidden></div>
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module">
+    let prepareText = null;
+    let layoutText = null;
+    try {
+      const pretext = await import('./pretext.js');
+      prepareText = pretext.prepare;
+      layoutText = pretext.layout;
+    } catch (error) {
+      console.warn('Pretext no disponible; la interfaz sigue funcionando.', error);
+    }
+
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+    const money = (value) => `Bs ${Number(value).toFixed(2)}`;
+    const pad = (value) => String(value).padStart(2, '0');
+
+    const products = [
+      { id: 'p1', name: 'Agua mineral 600 ml', category: 'Bebidas', price: 2.5, stock: 36, active: true },
+      { id: 'p2', name: 'Coca-Cola 350 ml', category: 'Bebidas', price: 3.0, stock: 24, active: true },
+      { id: 'p3', name: 'Paceña 330 ml', category: 'Bebidas', price: 8.0, stock: 18, active: true },
+      { id: 'p4', name: 'Papas fritas', category: 'Snacks', price: 5.0, stock: 12, active: true },
+      { id: 'p5', name: 'Tabla mixta', category: 'Snacks', price: 20.0, stock: 6, active: true },
+      { id: 'p6', name: 'Fernet con cola', category: 'Bebidas', price: 15.0, stock: 10, active: true },
+      { id: 'p7', name: 'Café americano', category: 'Bebidas', price: 5.0, stock: 30, active: true },
+      { id: 'p8', name: 'Cigarrillos', category: 'Cigarros', price: 12.0, stock: 14, active: true },
+    ];
+
+    const tables = [
+      { id: 1, name: 'Mesa 01', status: 'free', rate: 15, rateName: 'Estándar' },
+      { id: 2, name: 'Mesa 02', status: 'busy', rate: 15, rateName: 'Estándar' },
+      { id: 3, name: 'Mesa 03', status: 'free', rate: 15, rateName: 'Estándar' },
+      { id: 4, name: 'Mesa 04', status: 'busy', rate: 15, rateName: 'Estándar' },
+      { id: 5, name: 'Mesa 05', status: 'free', rate: 18, rateName: 'Premium' },
+      { id: 6, name: 'Mesa 06', status: 'free', rate: 18, rateName: 'Premium' },
+      { id: 7, name: 'Mesa 07', status: 'maintenance', rate: 18, rateName: 'Premium' },
+      { id: 8, name: 'Mesa 08', status: 'free', rate: 20, rateName: 'Snooker' },
+      { id: 9, name: 'Mesa 09', status: 'busy', rate: 20, rateName: 'Snooker' },
+      { id: 10, name: 'Mesa 10', status: 'free', rate: 20, rateName: 'Snooker' },
+      { id: 11, name: 'Mesa 11', status: 'reserved', rate: 18, rateName: 'Premium', reservation: { time: '20:30', name: 'R. Mamani' } },
+      { id: 12, name: 'Mesa 12', status: 'free', rate: 15, rateName: 'Estándar' },
+    ];
+
+    const sessions = {
+      2: { startedAt: Date.now() - 75 * 60000, pausedAt: null, pausedTotal: 0, mode: 'free', contractedMinutes: null },
+      4: { startedAt: Date.now() - 135 * 60000, pausedAt: null, pausedTotal: 0, mode: 'free', contractedMinutes: null },
+      9: { startedAt: Date.now() - 150 * 60000, pausedAt: null, pausedTotal: 0, mode: 'free', contractedMinutes: null },
+    };
+
+    const state = {
+      view: 'salon',
+      selectedTableId: 4,
+      filter: 'all',
+      tableSearch: '',
+      newMode: 'free',
+      newMinutes: 60,
+      catalogCategory: 'all',
+      catalogSearch: '',
+      saleCategory: 'all',
+      saleSearch: '',
+      saleCart: [],
+      sales: [],
+      saleSeq: 2,
+      saleDraft: null,
+      shift: {
+        open: true,
+        opening: 50,
+        closed: false,
+        counted: null,
+        closedAt: null,
+        concepts: { time: 35, products: 10, discounts: 15 },
+      },
+      payments: [
+        { id: 'P-1042', subject: 'Mesa 06', origin: 'Cuenta', method: 'cash', amount: 30, at: '18:42' },
+        { id: 'P-1043', subject: 'Venta V-001', origin: 'Mostrador', method: 'qr', amount: 15, at: '19:10' },
+      ],
+      movements: [
+        { id: 'M-101', type: 'income', reason: 'Cobro Mesa 06', amount: 30, at: '18:42' },
+        { id: 'M-102', type: 'income', reason: 'Cobro Venta V-001', amount: 15, at: '19:10' },
+        { id: 'M-103', type: 'withdrawal', reason: 'Retiro del dueño', amount: 10, at: '19:20' },
+      ],
+      payDraft: null,
+    };
+
+    const tableById = (id) => tables.find((table) => table.id === Number(id));
+    const productById = (id) => products.find((product) => product.id === id);
+    const selectedTable = () => tableById(state.selectedTableId);
+
+    function statusLabel(status) {
+      return { free: 'Libre', busy: 'Ocupada', reserved: 'Reservada', maintenance: 'Mantenimiento' }[status] || status;
+    }
+
+    function formatDuration(ms, withSeconds = true) {
+      const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      if (!withSeconds) return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+      return hours > 0 ? `${pad(hours)}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
+    }
+
+    function elapsedMs(session) {
+      const end = session.pausedAt ?? Date.now();
+      return Math.max(0, end - session.startedAt - session.pausedTotal);
+    }
+
+    function playedMinutes(session) {
+      return Math.floor(elapsedMs(session) / 60000);
+    }
+
+    function timeAmount(table, session) {
+      return (table.rate * playedMinutes(session)) / 60;
+    }
+
+    function discountAmount(session) {
+      return (session.discounts || []).reduce((sum, discount) => sum + discount.amount, 0);
+    }
+
+    function accountTotal(table, session) {
+      return Math.max(0, timeAmount(table, session) - discountAmount(session));
+    }
+
+    function saleCartTotal() {
+      return state.saleCart.reduce((total, item) => {
+        const product = productById(item.productId);
+        return total + (product ? product.price * item.quantity : 0);
+      }, 0);
+    }
+
+    function shiftExpected() {
+      return state.movements.reduce((total, movement) => {
+        if (movement.type === 'income') return total + movement.amount;
+        return total - movement.amount;
+      }, state.shift.opening);
+    }
+
+    function shiftCollected() {
+      return state.payments.reduce((sum, payment) => sum + payment.amount, 0);
+    }
+
+    function shiftCashCollected() {
+      return state.payments.filter((payment) => payment.method === 'cash').reduce((sum, payment) => sum + payment.amount, 0);
+    }
+
+    function methodTotals() {
+      return state.payments.reduce((totals, payment) => {
+        totals[payment.method] = (totals[payment.method] || 0) + payment.amount;
+        return totals;
+      }, { cash: 0, qr: 0, transfer: 0 });
+    }
+
+    function renderShiftChip() {
+      const chip = $('#shift-chip');
+      const label = $('#shift-label');
+      const expected = $('#shift-expected');
+      const action = $('#shift-action');
+      const navState = $('#nav-shift-state');
+      chip.classList.toggle('is-closed', !state.shift.open);
+      if (state.shift.open) {
+        label.textContent = 'Turno abierto';
+        expected.textContent = `${money(shiftExpected())} esperado`;
+        action.textContent = 'Cerrar';
+        action.dataset.action = 'close-shift';
+        navState.textContent = 'Abierta';
+      } else {
+        label.textContent = 'Turno cerrado';
+        expected.textContent = state.shift.counted == null ? 'Sin contar' : `${money(state.shift.counted)} contado`;
+        action.textContent = 'Abrir';
+        action.dataset.action = 'open-shift';
+        navState.textContent = 'Cerrada';
+      }
+    }
+
+    function renderTables() {
+      const counts = { all: tables.length, free: 0, busy: 0, reserved: 0, maintenance: 0 };
+      tables.forEach((table) => { counts[table.status] += 1; });
+      Object.entries(counts).forEach(([key, value]) => {
+        const target = $(`[data-count="${key}"]`);
+        if (target) target.textContent = value;
+      });
+      $('#floor-busy').textContent = counts.busy;
+      $('#floor-free').textContent = counts.free;
+      $('#floor-reserved').textContent = counts.reserved;
+      $('#nav-table-count').textContent = tables.length;
+
+      const query = state.tableSearch.trim().toLowerCase();
+      const visible = tables.filter((table) => {
+        const statusMatch = state.filter === 'all' || table.status === state.filter;
+        const searchMatch = !query || table.name.toLowerCase().includes(query);
+        return statusMatch && searchMatch;
+      });
+
+      const grid = $('#table-grid');
+      if (!visible.length) {
+        grid.innerHTML = '<div class="empty-room">No hay mesas que coincidan con el filtro.</div>';
+        return;
+      }
+
+      grid.innerHTML = visible.map((table) => {
+        const session = sessions[table.id];
+        const isBusy = table.status === 'busy' && session;
+        const isPaused = isBusy && session.pausedAt;
+        const statusClass = table.status === 'busy' ? (isPaused ? 'status-busy' : 'status-busy') : `status-${table.status}`;
+        const statusText = isPaused ? 'En pausa' : statusLabel(table.status);
+        const timer = isBusy
+          ? formatDuration(elapsedMs(session), false)
+          : table.status === 'free'
+            ? 'Libre'
+            : table.status === 'reserved'
+              ? (table.reservation?.time || 'Reserva')
+              : 'Fuera de servicio';
+        const sub = isBusy
+          ? `${table.rate} Bs/h · ${table.rateName}`
+          : table.status === 'free'
+            ? `${table.rate} Bs/h · ${table.rateName}`
+            : table.status === 'reserved'
+              ? (table.reservation?.name || 'Reserva')
+              : 'No disponible';
+        const total = isBusy ? money(accountTotal(table, session)) : table.status === 'free' ? `${table.rate} Bs/h` : table.status === 'reserved' ? 'Reserva' : '—';
+        const foot = isBusy
+          ? `${table.rate} Bs/h · ${table.rateName}`
+          : table.status === 'free'
+            ? 'Toca para abrir'
+            : table.status === 'reserved'
+              ? `${table.reservation?.time || ''} · ${table.reservation?.name || ''}`
+              : 'Aviso de mantenimiento';
+        return `
+          <button class="table-card status-${table.status} ${state.selectedTableId === table.id ? 'is-selected' : ''} ${table.status === 'maintenance' ? 'is-maintenance' : ''} ${table.status === 'reserved' ? 'is-reserved' : ''}" data-table-id="${table.id}" aria-pressed="${state.selectedTableId === table.id}" aria-label="${table.name}, ${statusText}, ${timer}">
+            <span class="table-top"><span class="table-name">${table.name}</span><span class="status-pill ${statusClass}"><span class="dot"></span>${statusText}</span></span>
+            <span class="table-center"><span class="table-timer ${table.status === 'free' ? 'is-free' : ''} ${table.status === 'maintenance' ? 'is-maintenance' : ''}" data-table-timer="${table.id}">${timer}</span><span class="table-sub">${sub}</span></span>
+            <span class="table-bottom"><span class="table-total" data-table-total="${table.id}">${total}</span><span class="table-rate">${isBusy ? 'cuenta' : ''}</span></span>
+            <span class="table-foot">${foot}</span>
+          </button>`;
+      }).join('');
+    }
+
+    function renderSessionPanel() {
+      const panel = $('#session-panel');
+      const table = selectedTable();
+      if (!table) {
+        panel.innerHTML = '<div class="panel-empty"><span class="big-mark">8</span><h2>Selecciona una mesa</h2><p>Elige una mesa del salón para abrir una sesión o revisar la cuenta.</p></div>';
+        return;
+      }
+
+      const session = sessions[table.id];
+      if (table.status === 'maintenance') {
+        panel.innerHTML = `
+          <div class="panel-head"><div class="panel-head-row"><div class="panel-title"><p class="eyebrow">Mesa fuera de servicio</p><h2>${table.name}</h2><span class="panel-rate">${table.rate} Bs/h · ${table.rateName}</span></div><span class="status-pill status-maintenance"><span class="dot"></span>Mantenimiento</span></div></div>
+          <div class="panel-body"><div class="panel-note" data-pretext>Esta mesa está bloqueada. Revisa la incidencia antes de habilitarla para el salón.</div><button class="btn btn-secondary" data-action="release-table">Marcar como disponible</button></div>`;
+        return;
+      }
+
+      if (!session) {
+        const reservation = table.status === 'reserved' && table.reservation ? `<div class="panel-note">Reserva de ${table.reservation.name} a las ${table.reservation.time}. Al abrir la mesa, la reserva queda atendida.</div>` : '';
+        const shiftNote = state.shift.open ? '' : '<div class="panel-note">El turno está cerrado. Abre un turno para poder operar.</div>';
+        panel.innerHTML = `
+          <div class="panel-head">
+            <div class="panel-head-row"><div class="panel-title"><p class="eyebrow">Mesa libre</p><h2>${table.name}</h2><span class="panel-rate">${table.rate} Bs/h · ${table.rateName}</span></div><span class="status-pill status-free"><span class="dot"></span>Libre</span></div>
+          </div>
+          <div class="panel-body">
+            ${reservation}${shiftNote}
+            <div class="segmented" role="group" aria-label="Modalidad de cobro">
+              <button class="${state.newMode === 'free' ? 'is-active' : ''}" data-session-mode="free">Tiempo libre</button>
+              <button class="${state.newMode === 'fixed_time' ? 'is-active' : ''}" data-session-mode="fixed_time">Tiempo fijo</button>
+            </div>
+            ${state.newMode === 'fixed_time' ? `<div class="field"><label for="fixed-minutes">Minutos contratados</label><select id="fixed-minutes">${[30, 45, 60, 90, 120].map((m) => `<option value="${m}" ${state.newMinutes === m ? 'selected' : ''}>${m} minutos</option>`).join('')}</select></div>` : ''}
+            <p class="panel-note" data-pretext>La tarifa se cobra por minuto jugado. Las pausas no se cobran. Los productos se venden aparte en Mostrador.</p>
+            <button class="btn btn-primary" data-action="open-session" ${state.shift.open ? '' : 'disabled'}>Abrir ${table.name}</button>
+          </div>`;
+        return;
+      }
+
+      const paused = Boolean(session.pausedAt);
+      const total = accountTotal(table, session);
+      const time = timeAmount(table, session);
+      panel.innerHTML = `
+        <div class="panel-head">
+          <div class="panel-head-row"><div class="panel-title"><p class="eyebrow">Cuenta de mesa</p><h2>${table.name}</h2><span class="panel-rate">${table.rate} Bs/h · ${table.rateName}</span></div><span class="status-pill status-busy"><span class="dot"></span>${paused ? 'En pausa' : 'En juego'}</span></div>
+          <div class="panel-timer"><strong data-panel-timer>${formatDuration(elapsedMs(session), true)}</strong><span>${session.mode === 'fixed_time' ? `${session.contractedMinutes} min contratados` : 'tiempo libre'}</span></div>
+          <div class="panel-actions">
+            <button class="btn btn-secondary btn-sm" data-action="toggle-pause"><svg aria-hidden="true"><use href="#i-${paused ? 'play' : 'pause'}"></use></svg>${paused ? 'Reanudar' : 'Pausar'}</button>
+            <button class="btn btn-secondary btn-sm" data-action="change-table"><svg aria-hidden="true"><use href="#i-swap"></use></svg>Cambiar mesa</button>
+            <button class="btn btn-primary btn-sm" data-action="finish">Finalizar</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="panel-note" data-pretext>La cuenta cobra solo tiempo. El descuento por tarjeta o manual se elige al finalizar.</div>
+          <div class="account-lines">
+            <div class="account-line"><span>Tiempo · ${playedMinutes(session)} min</span><span data-account-time>${money(time)}</span></div>
+            <div class="account-line total"><span>Total de tiempo</span><span data-account-total>${money(total)}</span></div>
+          </div>
+          <div class="breakdown">
+            <div class="breakdown-row"><span>Inicio</span><span>${new Date(session.startedAt).toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' })}</span></div>
+            <div class="breakdown-row"><span>Modalidad</span><span>${session.mode === 'fixed_time' ? `${session.contractedMinutes} min` : 'Libre'}</span></div>
+            <div class="breakdown-row"><span>Tarifa</span><span>${money(table.rate)} / hora</span></div>
+            <div class="breakdown-row"><span>Descuento</span><span>Se aplica al finalizar</span></div>
+          </div>
+        </div>
+        <div class="panel-footer">
+          <div class="panel-total"><span>Total a cobrar</span><strong data-panel-total>${money(total)}</strong></div>
+          <button class="btn btn-primary" data-action="finish" ${state.shift.open ? '' : 'disabled'}>Finalizar y cobrar</button>
+        </div>`;
+      setupPretext();
+    }
+
+    function renderMostrador() {
+      const grid = $('#shelf-grid');
+      if (!grid) return;
+      const query = state.saleSearch.trim().toLowerCase();
+      const visible = products.filter((product) => {
+        const categoryMatch = state.saleCategory === 'all' || product.category === state.saleCategory;
+        const searchMatch = !query || product.name.toLowerCase().includes(query) || product.category.toLowerCase().includes(query);
+        return product.active && categoryMatch && searchMatch;
+      });
+      const count = $('#shelf-count');
+      if (count) count.textContent = `${visible.length} productos`;
+      const navCount = $('#nav-sale-count');
+      if (navCount) navCount.textContent = state.saleCart.reduce((sum, item) => sum + item.quantity, 0);
+      $$('[data-sale-category]').forEach((button) => button.classList.toggle('is-active', button.dataset.saleCategory === state.saleCategory));
+      grid.innerHTML = visible.map((product) => `
+        <button class="shelf-item" data-sale-add="${product.id}" ${product.stock <= 0 ? 'disabled' : ''} aria-label="Agregar ${product.name} a la comanda">
+          <span class="cat">${product.category}</span>
+          <span class="plus">+</span>
+          <strong>${product.name}</strong>
+          <span class="stock">Stock ${product.stock}</span>
+          <span class="price">${money(product.price)}</span>
+        </button>`).join('') || '<div class="empty-room" style="grid-column:1/-1">No hay productos que coincidan.</div>';
+      renderSaleTicket();
+    }
+
+    function renderSaleTicket() {
+      const ticket = $('#sale-ticket');
+      if (!ticket) return;
+      const saleNumber = `V-${String(state.saleSeq).padStart(3, '0')}`;
+      const lines = state.saleCart.length
+        ? state.saleCart.map((item) => {
+            const product = productById(item.productId);
+            if (!product) return '';
+            return `<div class="sale-line"><div><strong>${product.name}</strong><small>${money(product.price)} c/u · stock ${product.stock}</small></div><span class="amount">${money(product.price * item.quantity)}</span><span class="qty"><button data-sale-qty="-1" data-product-id="${product.id}" aria-label="Quitar uno">−</button><span>${item.quantity}</span><button data-sale-qty="1" data-product-id="${product.id}" aria-label="Agregar uno">+</button><button data-sale-remove="${product.id}" aria-label="Quitar producto" style="border:0;color:var(--muted)"><svg aria-hidden="true" style="width:12px;height:12px"><use href="#i-trash"></use></svg></button></span></div>`;
+          }).join('')
+        : '<div class="sale-empty"><span class="big-mark">+</span><span>La comanda está vacía.</span><br><span>Toca un producto de la vitrina.</span></div>';
+      const total = saleCartTotal();
+      ticket.innerHTML = `
+        <div class="ticket-head"><div><span class="eyebrow">Comanda</span><div class="ticket-title">${saleNumber}</div><small>Venta directa · sin mesa</small></div><span class="ticket-stamp">${state.saleCart.length ? `${state.saleCart.length} líneas` : 'Abierta'}</span></div>
+        <div class="ticket-body">${lines}</div>
+        <div class="ticket-total"><div class="ticket-total-row"><span>Total</span><strong>${money(total)}</strong></div></div>
+        <div class="ticket-actions">
+          <button class="btn btn-primary" data-action="charge-sale" ${!state.saleCart.length || !state.shift.open ? 'disabled' : ''}>Cobrar venta</button>
+          <button class="btn btn-secondary btn-sm" data-action="clear-sale" ${!state.saleCart.length ? 'disabled' : ''}>Vaciar comanda</button>
+        </div>
+        <div class="ticket-meta"><span>${state.shift.open ? 'Turno abierto' : 'Turno cerrado'}</span><span>Stock local</span></div>`;
+    }
+
+    function addSaleProduct(productId) {
+      if (!state.shift.open) { toast('Abre un turno antes de vender.', 'error'); return; }
+      const product = productById(productId);
+      if (!product || !product.active || product.stock <= 0) { toast('Producto sin stock disponible.', 'error'); return; }
+      const item = state.saleCart.find((entry) => entry.productId === productId);
+      if (item) {
+        if (item.quantity >= product.stock) { toast('No queda más stock de este producto.', 'error'); return; }
+        item.quantity += 1;
+      } else {
+        state.saleCart.push({ productId, quantity: 1 });
+      }
+      renderMostrador();
+      toast(`${product.name} agregado a la comanda.`, 'ok');
+    }
+
+    function adjustSaleQty(productId, delta) {
+      const product = productById(productId);
+      const item = state.saleCart.find((entry) => entry.productId === productId);
+      if (!product || !item) return;
+      if (delta > 0 && item.quantity >= product.stock) { toast('No queda más stock de este producto.', 'error'); return; }
+      item.quantity += delta;
+      if (item.quantity <= 0) state.saleCart = state.saleCart.filter((entry) => entry.productId !== productId);
+      renderMostrador();
+    }
+
+    function removeSaleItem(productId) {
+      state.saleCart = state.saleCart.filter((entry) => entry.productId !== productId);
+      renderMostrador();
+    }
+
+    function clearSaleCart() {
+      state.saleCart = [];
+      renderMostrador();
+      toast('Comanda vaciada.', 'ok');
+    }
+
+    function openSalePaymentModal() {
+      if (!state.shift.open) { toast('Abre un turno antes de cobrar.', 'error'); return; }
+      if (!state.saleCart.length) { toast('La comanda está vacía.', 'error'); return; }
+      state.saleDraft = { total: saleCartTotal(), method: 'cash', receipt: null };
+      renderSalePaymentModal();
+    }
+
+    function renderSalePaymentModal() {
+      const draft = state.saleDraft;
+      if (!draft) return;
+      if (draft.receipt) {
+        openModal(modalShell('Venta registrada', `${draft.receipt.id} · sin mesa`, `<div class="receipt"><span class="receipt-mark"><svg aria-hidden="true"><use href="#i-check"></use></svg></span><h2>Venta cobrada</h2><p>${draft.receipt.items.length} línea(s) descontadas del stock. La cuenta de mesa no cambió.</p><div class="receipt-total">${money(draft.receipt.total)}</div><p class="small muted">${draft.receipt.method === 'cash' ? 'Efectivo' : draft.receipt.method === 'qr' ? 'QR' : 'Transferencia'} · ${draft.receipt.at}</p></div>`, `<button class="btn btn-primary" data-close>Cerrar</button>`));
+        return;
+      }
+      const body = `
+        <div class="pay-total"><span>Total de la venta</span><strong>${money(draft.total)}</strong></div>
+        <div class="field"><label for="sale-method">Método de pago</label><select id="sale-method"><option value="cash" ${draft.method === 'cash' ? 'selected' : ''}>Efectivo</option><option value="qr" ${draft.method === 'qr' ? 'selected' : ''}>QR</option><option value="transfer" ${draft.method === 'transfer' ? 'selected' : ''}>Transferencia</option></select></div>
+        <p class="panel-note" data-pretext>Al confirmar, la venta se registra aparte, descuenta stock y entra al turno actual.</p>`;
+      openModal(modalShell('Cobrar venta', `${state.saleCart.length} línea(s) · ${state.saleCart.reduce((sum, item) => sum + item.quantity, 0)} unidades`, body, `<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary" data-confirm-sale>Confirmar venta</button>`));
+    }
+
+    function confirmSalePayment() {
+      const draft = state.saleDraft;
+      if (!draft) return;
+      const method = $('#sale-method')?.value || 'cash';
+      const items = state.saleCart.map((item) => {
+        const product = productById(item.productId);
+        if (!product || product.stock < item.quantity) return null;
+        return { product, quantity: item.quantity, unitPrice: product.price, subtotal: product.price * item.quantity };
+      });
+      if (items.some((item) => item === null)) { toast('El stock cambió. Revisa la comanda.', 'error'); return; }
+      const now = new Date();
+      const at = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const sale = {
+        id: `V-${String(state.saleSeq).padStart(3, '0')}`,
+        items: items.map((item) => ({ productId: item.product.id, name: item.product.name, quantity: item.quantity, unitPrice: item.unitPrice, subtotal: item.subtotal })),
+        total: draft.total,
+        method,
+        at,
+        status: 'paid',
+      };
+      items.forEach((item) => { item.product.stock -= item.quantity; });
+      state.sales.push(sale);
+      state.saleSeq += 1;
+      state.payments.push({ id: `P-${1044 + state.payments.length}`, subject: `Venta ${sale.id}`, origin: 'Mostrador', method, amount: sale.total, at });
+      if (method === 'cash') state.movements.push({ id: `M-${103 + state.movements.length}`, type: 'income', reason: `Cobro Venta ${sale.id}`, amount: sale.total, at });
+      state.shift.concepts.products += sale.total;
+      state.saleCart = [];
+      draft.receipt = sale;
+      renderAll();
+      renderSalePaymentModal();
+      toast(`Venta ${sale.id} cobrada.`, 'ok');
+    }
+
+    function renderCaja() {
+      const container = $('#caja-content');
+      const expected = shiftExpected();
+      const collected = shiftCollected();
+      const cash = shiftCashCollected();
+      const methods = methodTotals();
+      const difference = state.shift.closed && state.shift.counted != null ? state.shift.counted - expected : null;
+      const paymentRows = state.payments.length
+        ? state.payments.map((payment) => `<tr><td class="mono">${payment.at}</td><td>${payment.subject}</td><td>${payment.origin}</td><td><span class="method-badge ${payment.method}">${payment.method === 'cash' ? 'Efectivo' : payment.method === 'qr' ? 'QR' : 'Transferencia'}</span></td><td class="num">${money(payment.amount)}</td></tr>`).join('')
+        : '<tr><td colspan="5" class="muted">Todavía no hay pagos en este turno.</td></tr>';
+      const movementRows = state.movements.length
+        ? state.movements.map((movement) => `<tr><td class="mono">${movement.at}</td><td>${movement.type === 'income' ? 'Ingreso' : 'Retiro'}</td><td>${movement.reason}</td><td class="num ${movement.type === 'income' ? '' : 'negative'}">${movement.type === 'income' ? '+' : '−'} ${money(movement.amount)}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="muted">Sin movimientos registrados.</td></tr>';
+      const closed = state.shift.closed;
+      const closeDifference = difference == null ? '—' : money(difference);
+      const closeClass = difference == null ? '' : Math.abs(difference) < 0.005 ? 'is-zero' : 'is-off';
+      container.innerHTML = `
+        <div class="stat-grid">
+          <div class="stat is-expected"><span>Efectivo esperado</span><strong>${money(expected)}</strong><small>${closed ? 'Turno cerrado' : 'Aún no cerrado'}</small></div>
+          <div class="stat is-cash"><span>Cobrado total</span><strong>${money(collected)}</strong><small>${state.payments.length} pagos</small></div>
+          <div class="stat is-qr"><span>Efectivo cobrado</span><strong>${money(cash)}</strong><small>QR: ${money(methods.qr)} · Transf.: ${money(methods.transfer)}</small></div>
+          <div class="stat"><span>Diferencia</span><strong>${closed ? closeDifference : '—'}</strong><small>${closed ? (Math.abs(difference) < 0.005 ? 'Caja cuadrada' : 'Revisar conteo') : 'Pendiente de cierre'}</small></div>
+        </div>
+        <div class="caja-grid">
+          <div>
+            <div class="panel">
+              <div class="panel-heading"><h2>Pagos del turno</h2><span class="mono">${money(collected)}</span></div>
+              <table class="data-table"><thead><tr><th>Hora</th><th>Cuenta / venta</th><th>Origen</th><th>Método</th><th class="num">Monto</th></tr></thead><tbody>${paymentRows}</tbody></table>
+            </div>
+            <div class="panel">
+              <div class="panel-heading"><h2>Movimientos de caja</h2><button class="btn btn-secondary btn-sm" data-action="register-movement">Registrar movimiento</button></div>
+              <table class="data-table"><thead><tr><th>Hora</th><th>Tipo</th><th>Motivo</th><th class="num">Monto</th></tr></thead><tbody>${movementRows}</tbody></table>
+            </div>
+          </div>
+          <div class="panel close-panel">
+            <div class="panel-heading"><h2>${closed ? 'Resumen de cierre' : 'Cerrar turno'}</h2><span class="mono">${closed ? 'Cerrado' : 'Abierto'}</span></div>
+            <div class="panel-pad">
+              ${closed ? `<div class="closed-note">Turno cerrado con ${money(state.shift.counted ?? 0)} contados. Diferencia: ${closeDifference}.</div>` : '<p class="panel-note" data-pretext>Cuenta el efectivo del cajón y registra el monto. La diferencia se calcula al instante.</p>'}
+              <div class="field"><label for="counted-cash">Efectivo contado</label><input id="counted-cash" data-counted type="number" min="0" step="0.01" value="${closed ? Number(state.shift.counted ?? 0).toFixed(2) : expected.toFixed(2)}" ${closed ? 'disabled' : ''}></div>
+              <div class="difference ${closeClass}" data-difference-box><span>Diferencia</span><strong data-difference>${closeDifference}</strong></div>
+              <div class="breakdown">
+                <div class="breakdown-row"><span>Fondo inicial</span><span>${money(state.shift.opening)}</span></div>
+                <div class="breakdown-row"><span>Efectivo cobrado</span><span>${money(cash)}</span></div>
+                <div class="breakdown-row"><span>Retiros / gastos</span><span>− ${money(state.movements.filter((m) => m.type !== 'income').reduce((sum, m) => sum + m.amount, 0))}</span></div>
+                <div class="breakdown-row"><span>Tiempo facturado</span><span>${money(state.shift.concepts.time)}</span></div>
+                <div class="breakdown-row"><span>Productos vendidos</span><span>${money(state.shift.concepts.products)}</span></div>
+                <div class="breakdown-row"><span>Descuentos aplicados</span><span>− ${money(state.shift.concepts.discounts)}</span></div>
+              </div>
+              ${closed ? `<button class="btn btn-primary btn-sm" data-action="open-shift">Abrir nuevo turno</button>` : `<button class="btn btn-primary" data-action="close-shift">Cerrar turno</button>`}
+            </div>
+          </div>
+        </div>`;
+      if (!closed) {
+        const input = $('#counted-cash');
+        if (input) input.addEventListener('input', updateCloseDifference);
+        updateCloseDifference();
+      }
+      setupPretext();
+    }
+
+    function updateCloseDifference() {
+      const input = $('[data-counted]');
+      const box = $('[data-difference-box]');
+      const value = $('[data-difference]');
+      if (!input || !box || !value) return;
+      const counted = Number(input.value || 0);
+      const difference = counted - shiftExpected();
+      value.textContent = money(difference);
+      box.classList.toggle('is-zero', Math.abs(difference) < 0.005);
+      box.classList.toggle('is-off', Math.abs(difference) >= 0.005);
+    }
+
+    function renderCatalog() {
+      const body = $('#catalog-body');
+      if (!body) return;
+      const query = state.catalogSearch.trim().toLowerCase();
+      const visible = products.filter((product) => {
+        const categoryMatch = state.catalogCategory === 'all' || product.category === state.catalogCategory;
+        const searchMatch = !query || product.name.toLowerCase().includes(query) || product.category.toLowerCase().includes(query);
+        return categoryMatch && searchMatch;
+      });
+      body.innerHTML = visible.map((product) => `<tr><td><strong>${product.name}</strong></td><td>${product.category}</td><td class="num">${money(product.price)}</td><td class="num"><span class="stock-badge ${product.stock <= 8 ? 'low' : 'ok'}">${product.stock}</span></td><td>${product.active ? 'Activo' : 'Inactivo'}</td><td><span class="catalog-actions"><button class="link-btn" data-action="edit-product" data-product-id="${product.id}">Editar</button></span></td></tr>`).join('');
+      if (!visible.length) body.innerHTML = '<tr><td colspan="6" class="muted">No hay productos que coincidan.</td></tr>';
+    }
+
+    function renderCatalogFilters() {
+      $$('[data-category]').forEach((button) => button.classList.toggle('is-active', button.dataset.category === state.catalogCategory));
+    }
+
+    function renderAll() {
+      renderShiftChip();
+      renderTables();
+      renderSessionPanel();
+      renderMostrador();
+      renderCaja();
+      renderCatalog();
+      renderCatalogFilters();
+      setupPretext();
+    }
+
+    function switchView(view) {
+      state.view = view;
+      $$('.view').forEach((element) => element.classList.toggle('is-active', element.id === `view-${view}`));
+      $$('.nav [data-view]').forEach((button) => {
+        const active = button.dataset.view === view;
+        button.classList.toggle('is-active', active);
+        if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+      });
+      if (view === 'mostrador') renderMostrador();
+      if (view === 'caja') renderCaja();
+      if (view === 'productos') renderCatalog();
+      setupPretext();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openSession() {
+      const table = selectedTable();
+      if (!table || (table.status !== 'free' && table.status !== 'reserved')) return;
+      if (!state.shift.open) { toast('Abre un turno antes de operar una mesa.', 'error'); return; }
+      sessions[table.id] = {
+        startedAt: Date.now(),
+        pausedAt: null,
+        pausedTotal: 0,
+        mode: state.newMode,
+        contractedMinutes: state.newMode === 'fixed_time' ? state.newMinutes : null,
+      };
+      table.status = 'busy';
+      table.reservation = null;
+      toast(`${table.name} abierta.`, 'ok');
+      renderAll();
+    }
+
+    function togglePause() {
+      if (!state.shift.open) { toast('Abre un turno antes de operar una mesa.', 'error'); return; }
+      const table = selectedTable();
+      const session = table && sessions[table.id];
+      if (!session) return;
+      if (session.pausedAt) {
+        session.pausedTotal += Date.now() - session.pausedAt;
+        session.pausedAt = null;
+        toast(`${table.name} reanudada.`, 'ok');
+      } else {
+        session.pausedAt = Date.now();
+        toast(`${table.name} en pausa. El tiempo no se cobra.`, 'ok');
+      }
+      renderAll();
+    }
+
+    function openModal(content, wide = false) {
+      const layer = $('#modal-layer');
+      layer.hidden = false;
+      layer.innerHTML = `<div class="modal ${wide ? 'is-wide' : ''}" role="dialog" aria-modal="true" aria-label="Ventana">${content}</div>`;
+      const focusable = layer.querySelector('button, input, select, textarea');
+      if (focusable) setTimeout(() => focusable.focus(), 30);
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      const layer = $('#modal-layer');
+      layer.hidden = true;
+      layer.innerHTML = '';
+      document.body.style.overflow = '';
+      state.payDraft = null;
+      state.saleDraft = null;
+    }
+
+    function modalShell(title, subtitle, body, footer = '') {
+      return `<div class="modal-head"><div><h2>${title}</h2><p>${subtitle}</p></div><button class="modal-close" data-close aria-label="Cerrar"><svg aria-hidden="true"><use href="#i-close"></use></svg></button></div><div class="modal-body">${body}</div>${footer ? `<div class="modal-foot">${footer}</div>` : ''}`;
+    }
+
+    function openPaymentModal() {
+      const table = selectedTable();
+      const session = table && sessions[table.id];
+      if (!table || !session) return;
+      if (!state.shift.open) { toast('Abre un turno antes de cobrar.', 'error'); return; }
+      const time = timeAmount(table, session);
+      state.payDraft = {
+        table,
+        session,
+        time,
+        rate: table.rate,
+        discountType: 'none',
+        discountAmount: 0,
+        total: time,
+        lines: [{ method: 'cash', amount: time }],
+        receipt: null,
+      };
+      renderPaymentModal();
+    }
+
+    function paymentDiscountLabel(draft) {
+      if (!draft.discountAmount) return 'Sin descuento';
+      if (draft.discountType === 'card') return `Tarjeta · 1 hora a ${money(draft.rate)}/h`;
+      return 'Descuento manual';
+    }
+
+    function selectPaymentDiscount(type) {
+      const draft = state.payDraft;
+      if (!draft) return;
+      let amount = 0;
+      if (type === 'card') amount = Math.min(draft.rate, draft.time);
+      draft.discountType = type;
+      draft.discountAmount = amount;
+      draft.total = Math.max(0, draft.time - amount);
+      draft.lines = [{ method: draft.lines[0]?.method || 'cash', amount: draft.total }];
+      renderPaymentModal();
+    }
+
+    function applyManualPaymentDiscount() {
+      const draft = state.payDraft;
+      if (!draft) return;
+      const value = Number($('#payment-discount-amount')?.value || 0);
+      if (value <= 0) { toast('Ingresa un monto de descuento.', 'error'); return; }
+      if (value > draft.time) { toast('El descuento supera el tiempo de la cuenta.', 'error'); return; }
+      draft.discountType = 'manual';
+      draft.discountAmount = value;
+      draft.total = Math.max(0, draft.time - value);
+      draft.lines = [{ method: draft.lines[0]?.method || 'cash', amount: draft.total }];
+      renderPaymentModal();
+    }
+
+    function renderPaymentModal() {
+      const draft = state.payDraft;
+      if (!draft) return;
+      if (draft.receipt) {
+        openModal(modalShell('Cobro registrado', `${draft.table.name} · ${draft.lines.length} pago(s)`, `<div class="receipt"><span class="receipt-mark"><svg aria-hidden="true"><use href="#i-check"></use></svg></span><h2>Cuenta cerrada</h2><p>${draft.table.name} quedó libre. El pago entró al turno actual.</p><div class="receipt-total">${money(draft.total)}</div><p class="small muted">${draft.discountAmount > 0 ? `Descuento ${paymentDiscountLabel(draft)} · − ${money(draft.discountAmount)}<br>` : ''}${draft.lines.map((line) => `${line.method === 'cash' ? 'Efectivo' : line.method === 'qr' ? 'QR' : 'Transferencia'} · ${money(line.amount)}`).join(' · ')}</p></div>`, `<button class="btn btn-primary" data-close>Cerrar</button>`));
+        return;
+      }
+      const totalPaid = draft.lines.reduce((sum, line) => sum + Number(line.amount || 0), 0);
+      const remaining = draft.total - totalPaid;
+      const body = `
+        <div class="checkout-lines">
+          <div class="account-line"><span>Tiempo de mesa</span><span>${money(draft.time)}</span></div>
+          <div class="account-line"><span>Descuento</span><span class="${draft.discountAmount > 0 ? 'negative' : 'muted'}">− ${money(draft.discountAmount)}</span></div>
+          <div class="account-line total"><span>Total de la cuenta</span><span>${money(draft.total)}</span></div>
+        </div>
+        <div class="checkout-discount">
+          <div class="picker-head"><h3>Descuento de cuenta</h3><span>${paymentDiscountLabel(draft)}</span></div>
+          <div class="method-grid">
+            <button class="method-btn ${draft.discountType === 'none' ? 'is-active' : ''}" data-pay-discount="none"><strong>Sin descuento</strong><span>Pago completo</span></button>
+            <button class="method-btn ${draft.discountType === 'card' ? 'is-active' : ''}" data-pay-discount="card"><strong>Tarjeta</strong><span>1 hora · ${money(draft.rate)}</span></button>
+            <button class="method-btn ${draft.discountType === 'manual' ? 'is-active' : ''}" data-pay-discount="manual"><strong>Manual</strong><span>Monto a ingresar</span></button>
+          </div>
+          ${draft.discountType === 'manual' ? `<div class="discount-manual"><div class="field"><label for="payment-discount-amount">Monto a descontar</label><input id="payment-discount-amount" type="number" min="0.01" max="${draft.time.toFixed(2)}" step="0.01" value="${draft.discountAmount > 0 ? draft.discountAmount.toFixed(2) : ''}" placeholder="0.00"></div><button class="btn btn-secondary btn-sm" data-apply-payment-discount>Aplicar monto</button></div>` : ''}
+          ${draft.discountAmount > 0 ? `<div class="discount-applied"><span>${paymentDiscountLabel(draft)}</span><strong>− ${money(draft.discountAmount)}</strong></div>` : ''}
+        </div>
+        <div class="pay-total"><span>Total a cobrar</span><strong>${money(draft.total)}</strong></div>
+        <div class="payment-lines">
+          ${draft.lines.map((line, index) => `
+            <div class="payment-line">
+              <select data-pay-line-method="${index}" aria-label="Método de pago ${index + 1}">
+                <option value="cash" ${line.method === 'cash' ? 'selected' : ''}>Efectivo</option>
+                <option value="qr" ${line.method === 'qr' ? 'selected' : ''}>QR</option>
+                <option value="transfer" ${line.method === 'transfer' ? 'selected' : ''}>Transferencia</option>
+              </select>
+              <input data-pay-line-amount="${index}" type="number" min="0" step="0.01" value="${Number(line.amount || 0).toFixed(2)}" aria-label="Monto de pago ${index + 1}">
+              ${draft.lines.length > 1 ? `<button class="link-btn" data-remove-pay-line="${index}" aria-label="Quitar pago">Quitar</button>` : ''}
+            </div>`).join('')}
+        </div>
+        <div class="remaining"><span>Pagado</span><strong>${money(totalPaid)}</strong></div>
+        <div class="remaining"><span>Restante</span><strong>${money(Math.max(0, remaining))}</strong></div>
+        <div class="inline-actions" style="margin-top: 12px"><button class="btn btn-secondary btn-sm" data-add-pay-line ${remaining <= 0 ? 'disabled' : ''}>Agregar pago</button><button class="btn btn-secondary btn-sm" data-pay-exact>Usar total</button></div>
+        ${Math.abs(remaining) > 0.005 ? `<p class="panel-note" data-pretext>${remaining > 0 ? 'Falta cubrir el saldo para cerrar la cuenta.' : 'El monto pagado supera el total de la cuenta.'}</p>` : ''}`;
+      openModal(modalShell('Finalizar cuenta', `${draft.table.name} · ${playedMinutes(draft.session)} min · ${draft.discountAmount > 0 ? paymentDiscountLabel(draft) : 'sin descuento'}`, body, `<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary" data-confirm-payment ${Math.abs(remaining) > 0.005 ? 'disabled' : ''}>Confirmar cobro</button>`));
+    }
+
+    function confirmPayment() {
+      const draft = state.payDraft;
+      if (!draft) return;
+      const totalPaid = draft.lines.reduce((sum, line) => sum + Number(line.amount || 0), 0);
+      if (Math.abs(totalPaid - draft.total) > 0.005) { toast('El pago no coincide con el total.', 'error'); return; }
+      const now = new Date();
+      const at = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      draft.lines.forEach((line) => {
+        state.payments.push({ id: `P-${1044 + state.payments.length}`, subject: draft.table.name, origin: 'Cuenta', method: line.method, amount: Number(line.amount), at });
+        if (line.method === 'cash') state.movements.push({ id: `M-${103 + state.movements.length}`, type: 'income', reason: `Cobro ${draft.table.name}`, amount: Number(line.amount), at });
+      });
+      state.shift.concepts.time += draft.time;
+      state.shift.concepts.discounts += draft.discountAmount;
+      delete sessions[draft.table.id];
+      draft.table.status = 'free';
+      draft.receipt = true;
+      renderAll();
+      renderPaymentModal();
+      toast('Cobro registrado. La mesa quedó libre.', 'ok');
+    }
+
+    function openChangeTableModal() {
+      if (!state.shift.open) { toast('Abre un turno antes de cambiar una mesa.', 'error'); return; }
+      const table = selectedTable();
+      if (!table || !sessions[table.id]) return;
+      const free = tables.filter((candidate) => candidate.status === 'free' && candidate.id !== table.id);
+      const body = free.length
+        ? `<p class="panel-note" data-pretext>La sesión conserva su tiempo y descuentos. El tramo actual se cierra con la tarifa de ${table.name}.</p><div class="product-list">${free.map((candidate) => `<div class="product-row"><div class="product-copy"><strong>${candidate.name}</strong><span>${candidate.rate} Bs/h · ${candidate.rateName}</span></div><button class="add-btn" data-target-table="${candidate.id}" aria-label="Cambiar a ${candidate.name}"><svg aria-hidden="true"><use href="#i-swap"></use></svg></button></div>`).join('')}</div>`
+        : '<p class="muted">No hay mesas libres en este momento.</p>';
+      openModal(modalShell('Cambiar mesa', `Sesión de ${table.name}`, body, `<button class="btn btn-ghost" data-close>Cancelar</button>`));
+    }
+
+    function changeTable(targetId) {
+      const table = selectedTable();
+      const target = tableById(targetId);
+      if (!table || !target || !sessions[table.id] || target.status !== 'free') return;
+      sessions[target.id] = sessions[table.id];
+      delete sessions[table.id];
+      table.status = 'free';
+      target.status = 'busy';
+      state.selectedTableId = target.id;
+      closeModal();
+      renderAll();
+      toast(`Sesión movida a ${target.name}.`, 'ok');
+    }
+
+    function openCloseShiftModal() {
+      if (!state.shift.open) { openOpenShiftModal(); return; }
+      const expected = shiftExpected();
+      const methods = methodTotals();
+      const body = `<div class="pay-total"><span>Efectivo esperado</span><strong>${money(expected)}</strong></div><div class="field"><label for="modal-counted">Efectivo contado</label><input id="modal-counted" data-modal-counted type="number" min="0" step="0.01" value="${expected.toFixed(2)}"></div><div class="difference is-zero" data-modal-difference-box><span>Diferencia</span><strong data-modal-difference>Bs 0.00</strong></div><div class="breakdown"><div class="breakdown-row"><span>Efectivo cobrado</span><span>${money(methods.cash)}</span></div><div class="breakdown-row"><span>QR</span><span>${money(methods.qr)}</span></div><div class="breakdown-row"><span>Transferencia</span><span>${money(methods.transfer)}</span></div><div class="breakdown-row"><span>Tiempo facturado</span><span>${money(state.shift.concepts.time)}</span></div><div class="breakdown-row"><span>Productos vendidos</span><span>${money(state.shift.concepts.products)}</span></div><div class="breakdown-row"><span>Descuentos</span><span>− ${money(state.shift.concepts.discounts)}</span></div></div>`;
+      openModal(modalShell('Cerrar turno', 'Cuenta el efectivo y confirma el cierre.', body, `<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary" data-confirm-close-shift>Confirmar cierre</button>`));
+      const input = $('#modal-counted');
+      if (input) input.addEventListener('input', () => {
+        const difference = Number(input.value || 0) - expected;
+        const value = $('[data-modal-difference]');
+        const box = $('[data-modal-difference-box]');
+        value.textContent = money(difference);
+        box.classList.toggle('is-zero', Math.abs(difference) < 0.005);
+        box.classList.toggle('is-off', Math.abs(difference) >= 0.005);
+      });
+    }
+
+    function closeShift() {
+      const input = $('[data-modal-counted]');
+      if (!input) return;
+      state.shift.open = false;
+      state.shift.closed = true;
+      state.shift.counted = Number(input.value || 0);
+      state.shift.closedAt = new Date().toLocaleTimeString('es-BO', { hour: '2-digit', minute: '2-digit' });
+      closeModal();
+      renderAll();
+      toast(`Turno cerrado. Diferencia: ${money(state.shift.counted - shiftExpected())}.`, 'ok');
+    }
+
+    function openOpenShiftModal() {
+      const body = `<div class="field"><label for="modal-opening">Fondo inicial</label><input id="modal-opening" type="number" min="0" step="0.01" value="50.00"></div><div class="field"><label for="modal-responsible">Responsable</label><input id="modal-responsible" value="María Quispe" autocomplete="off"></div><p class="panel-note" data-pretext>El turno queda ligado a este local. Solo puede haber un turno abierto.</p>`;
+      openModal(modalShell('Abrir turno', 'Registra el fondo con el que empieza la caja.', body, `<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary" data-confirm-open-shift>Abrir turno</button>`));
+    }
+
+    function openShift() {
+      const input = $('#modal-opening');
+      if (!input) return;
+      state.shift = { open: true, opening: Number(input.value || 0), closed: false, counted: null, closedAt: null, concepts: { time: 0, products: 0, discounts: 0 } };
+      state.payments = [];
+      state.movements = [];
+      state.saleCart = [];
+      closeModal();
+      renderAll();
+      toast(`Turno abierto con ${money(state.shift.opening)}.`, 'ok');
+    }
+
+    function openMovementModal() {
+      if (!state.shift.open) { toast('El turno está cerrado.', 'error'); return; }
+      const body = `<div class="field"><label for="movement-type">Tipo</label><select id="movement-type"><option value="withdrawal">Retiro</option><option value="income">Ingreso</option></select></div><div class="field"><label for="movement-amount">Monto</label><input id="movement-amount" type="number" min="0.01" step="0.01" value="10.00"></div><div class="field"><label for="movement-reason">Motivo</label><input id="movement-reason" value="Retiro del dueño"></div>`;
+      openModal(modalShell('Registrar movimiento', 'Ingreso o salida de efectivo del cajón.', body, `<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary" data-confirm-movement>Registrar</button>`));
+    }
+
+    function registerMovement() {
+      const type = $('#movement-type')?.value;
+      const amount = Number($('#movement-amount')?.value || 0);
+      const reason = $('#movement-reason')?.value?.trim();
+      if (!type || amount <= 0 || !reason) { toast('Completa tipo, monto y motivo.', 'error'); return; }
+      const now = new Date();
+      state.movements.push({ id: `M-${103 + state.movements.length}`, type, reason, amount, at: `${pad(now.getHours())}:${pad(now.getMinutes())}` });
+      closeModal();
+      renderAll();
+      toast('Movimiento registrado.', 'ok');
+    }
+
+    function openProductModal() {
+      const body = `<div class="field"><label for="product-name">Nombre</label><input id="product-name" placeholder="Ej. Agua tónica"></div><div class="field"><label for="product-category">Categoría</label><select id="product-category"><option>Bebidas</option><option>Snacks</option><option>Cigarros</option></select></div><div class="field"><label for="product-price">Precio (Bs)</label><input id="product-price" type="number" min="0.01" step="0.01" value="5.00"></div><div class="field"><label for="product-stock">Stock inicial</label><input id="product-stock" type="number" min="0" step="1" value="12"></div>`;
+      openModal(modalShell('Nuevo producto', 'El producto se agrega al catálogo local.', body, `<button class="btn btn-ghost" data-close>Cancelar</button><button class="btn btn-primary" data-save-product>Crear producto</button>`));
+    }
+
+    function saveProduct() {
+      const name = $('#product-name')?.value?.trim();
+      const category = $('#product-category')?.value;
+      const price = Number($('#product-price')?.value || 0);
+      const stock = Number($('#product-stock')?.value || 0);
+      if (!name || price <= 0 || stock < 0) { toast('Completa nombre, precio y stock.', 'error'); return; }
+      products.push({ id: `p${products.length + 1}`, name, category, price, stock, active: true });
+      closeModal();
+      renderCatalog();
+      renderAll();
+      toast(`${name} agregado al catálogo.`, 'ok');
+    }
+
+    function toast(message, tone = '') {
+      const stack = $('#toast-stack');
+      const element = document.createElement('div');
+      element.className = `toast ${tone === 'error' ? 'is-error' : tone === 'ok' ? 'is-ok' : ''}`;
+      element.textContent = message;
+      stack.appendChild(element);
+      setTimeout(() => element.remove(), 4200);
+    }
+
+    function setupPretext() {
+      if (!prepareText || !layoutText) return;
+      document.fonts.ready.then(() => {
+        $$('[data-pretext]').forEach((element) => {
+          const text = element.textContent.trim();
+          if (!text) return;
+          element._pretext = prepareText(text, getComputedStyle(element).font);
+        });
+        relayoutPretext();
+      });
+    }
+
+    function relayoutPretext() {
+      if (!layoutText) return;
+      $$('[data-pretext]').forEach((element) => {
+        if (!element._pretext) return;
+        const lineHeight = parseFloat(getComputedStyle(element).lineHeight) || 18;
+        const { height } = layoutText(element._pretext, Math.max(0, element.clientWidth), lineHeight);
+        element.style.height = `${height}px`;
+      });
+    }
+
+    function tick() {
+      const now = new Date();
+      $('#clock').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      tables.forEach((table) => {
+        const session = sessions[table.id];
+        if (!session) return;
+        const timer = $(`[data-table-timer="${table.id}"]`);
+        const total = $(`[data-table-total="${table.id}"]`);
+        if (timer) timer.textContent = formatDuration(elapsedMs(session), false);
+        if (total) total.textContent = money(accountTotal(table, session));
+      });
+      const table = selectedTable();
+      const session = table && sessions[table.id];
+      if (session) {
+        const panelTimer = $('[data-panel-timer]');
+        if (panelTimer) panelTimer.textContent = formatDuration(elapsedMs(session), true);
+        const time = timeAmount(table, session);
+        const total = accountTotal(table, session);
+        const accountTime = $('[data-account-time]');
+        const accountTotalElement = $('[data-account-total]');
+        const panelTotal = $('[data-panel-total]');
+        if (accountTime) accountTime.textContent = money(time);
+        if (accountTotalElement) accountTotalElement.textContent = money(total);
+        if (panelTotal) panelTotal.textContent = money(total);
+      }
+    }
+
+    document.addEventListener('click', (event) => {
+      const viewButton = event.target.closest('[data-view]');
+      if (viewButton) { switchView(viewButton.dataset.view); return; }
+      const nav = event.target.closest('.nav [data-view]');
+      if (nav) return;
+      const filter = event.target.closest('[data-filter]');
+      if (filter) {
+        state.filter = filter.dataset.filter;
+        $$('.filter[data-filter]').forEach((button) => button.classList.toggle('is-active', button === filter));
+        renderTables();
+        return;
+      }
+      const tableButton = event.target.closest('[data-table-id]');
+      if (tableButton) {
+        state.selectedTableId = Number(tableButton.dataset.tableId);
+        renderTables();
+        renderSessionPanel();
+        if (window.matchMedia('(max-width: 1120px)').matches) $('.session-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      const modeButton = event.target.closest('[data-session-mode]');
+      if (modeButton) { state.newMode = modeButton.dataset.sessionMode; renderSessionPanel(); return; }
+      const saleCategory = event.target.closest('[data-sale-category]');
+      if (saleCategory) { state.saleCategory = saleCategory.dataset.saleCategory; renderMostrador(); return; }
+      const saleAdd = event.target.closest('[data-sale-add]');
+      if (saleAdd) { addSaleProduct(saleAdd.dataset.saleAdd); return; }
+      const saleQty = event.target.closest('[data-sale-qty]');
+      if (saleQty) { adjustSaleQty(saleQty.dataset.productId, Number(saleQty.dataset.saleQty)); return; }
+      const saleRemove = event.target.closest('[data-sale-remove]');
+      if (saleRemove) { removeSaleItem(saleRemove.dataset.saleRemove); return; }
+      const category = event.target.closest('[data-category]');
+      if (category) { state.catalogCategory = category.dataset.category; renderCatalogFilters(); renderCatalog(); return; }
+      const targetTable = event.target.closest('[data-target-table]');
+      if (targetTable) { changeTable(Number(targetTable.dataset.targetTable)); return; }
+      const removeLine = event.target.closest('[data-remove-pay-line]');
+      if (removeLine) {
+        const draft = state.payDraft;
+        draft.lines.splice(Number(removeLine.dataset.removePayLine), 1);
+        if (!draft.lines.length) draft.lines.push({ method: 'cash', amount: 0 });
+        renderPaymentModal();
+        return;
+      }
+      const addLine = event.target.closest('[data-add-pay-line]');
+      if (addLine) {
+        const draft = state.payDraft;
+        const paid = draft.lines.reduce((sum, line) => sum + Number(line.amount || 0), 0);
+        draft.lines.push({ method: 'cash', amount: Math.max(0, draft.total - paid) });
+        renderPaymentModal();
+        return;
+      }
+      if (event.target.closest('[data-pay-exact]')) {
+        const draft = state.payDraft;
+        if (draft) { draft.lines = [{ method: draft.lines[0]?.method || 'cash', amount: draft.total }]; renderPaymentModal(); }
+        return;
+      }
+      const payDiscount = event.target.closest('[data-pay-discount]');
+      if (payDiscount) { selectPaymentDiscount(payDiscount.dataset.payDiscount); return; }
+      if (event.target.closest('[data-apply-payment-discount]')) { applyManualPaymentDiscount(); return; }
+      const action = event.target.closest('[data-action]');
+      if (action) {
+        const name = action.dataset.action;
+        if (name === 'logout') { $('#login-layer').hidden = false; setTimeout(() => $('#login-user')?.focus(), 40); return; }
+        if (name === 'branch-info') { toast('Local único: Salón 8 · BOB'); return; }
+        if (name === 'open-session') { openSession(); return; }
+        if (name === 'toggle-pause') { togglePause(); return; }
+        if (name === 'change-table') { openChangeTableModal(); return; }
+        if (name === 'finish') { openPaymentModal(); return; }
+        if (name === 'charge-sale') { openSalePaymentModal(); return; }
+        if (name === 'clear-sale') { clearSaleCart(); return; }
+        if (name === 'release-table') { const table = selectedTable(); if (table) { table.status = 'free'; renderAll(); toast(`${table.name} disponible.`, 'ok'); } return; }
+        if (name === 'close-shift') { openCloseShiftModal(); return; }
+        if (name === 'open-shift') { openOpenShiftModal(); return; }
+        if (name === 'register-movement') { openMovementModal(); return; }
+        if (name === 'new-product') { openProductModal(); return; }
+        if (name === 'edit-product') { toast('Edición de producto disponible en el panel de administración.'); return; }
+        if (name === 'export-report') { toast('Exportación CSV simulada. En producción descarga el reporte del día.'); return; }
+      }
+      if (event.target.closest('[data-confirm-payment]')) { confirmPayment(); return; }
+      if (event.target.closest('[data-confirm-close-shift]')) { closeShift(); return; }
+      if (event.target.closest('[data-confirm-open-shift]')) { openShift(); return; }
+      if (event.target.closest('[data-confirm-movement]')) { registerMovement(); return; }
+      if (event.target.closest('[data-save-product]')) { saveProduct(); return; }
+      if (event.target.closest('[data-confirm-sale]')) { confirmSalePayment(); return; }
+      if (event.target.closest('[data-close]')) { closeModal(); return; }
+      if (event.target.id === 'modal-layer') { closeModal(); return; }
+    });
+
+    document.addEventListener('input', (event) => {
+      if (event.target.id === 'table-search') { state.tableSearch = event.target.value; renderTables(); return; }
+      if (event.target.id === 'catalog-search') { state.catalogSearch = event.target.value; renderCatalog(); return; }
+      if (event.target.id === 'sale-search') { state.saleSearch = event.target.value; renderMostrador(); return; }
+      if (event.target.id === 'fixed-minutes') { state.newMinutes = Number(event.target.value); return; }
+      if (event.target.matches('[data-pay-line-amount]')) {
+        const index = Number(event.target.dataset.payLineAmount);
+        if (state.payDraft?.lines[index]) {
+          state.payDraft.lines[index].amount = Number(event.target.value || 0);
+          const totalPaid = state.payDraft.lines.reduce((sum, line) => sum + Number(line.amount || 0), 0);
+          const remaining = state.payDraft.total - totalPaid;
+          const remainingEls = $$('.remaining strong');
+          if (remainingEls[0]) remainingEls[0].textContent = money(totalPaid);
+          if (remainingEls[1]) remainingEls[1].textContent = money(Math.max(0, remaining));
+          const confirm = $('[data-confirm-payment]');
+          if (confirm) confirm.disabled = Math.abs(remaining) > 0.005;
+        }
+        return;
+      }
+      if (event.target.matches('[data-pay-line-method]')) {
+        const index = Number(event.target.dataset.payLineMethod);
+        if (state.payDraft?.lines[index]) state.payDraft.lines[index].method = event.target.value;
+      }
+    });
+
+    document.addEventListener('change', (event) => {
+      if (event.target.id === 'fixed-minutes') state.newMinutes = Number(event.target.value);
+      if (event.target.matches('[data-pay-line-method]')) {
+        const index = Number(event.target.dataset.payLineMethod);
+        if (state.payDraft?.lines[index]) state.payDraft.lines[index].method = event.target.value;
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        if (!$('#modal-layer').hidden) closeModal();
+        else if (!$('#login-layer').hidden) $('#login-layer').hidden = true;
+      }
+    });
+
+    document.addEventListener('submit', (event) => {
+      if (event.target.id === 'login-form') {
+        event.preventDefault();
+        $('#login-layer').hidden = true;
+        toast('Sesión local iniciada. Turno abierto.', 'ok');
+      }
+    });
+
+    $('#modal-layer').addEventListener('click', (event) => {
+      if (event.target.id === 'modal-layer') closeModal();
+    });
+
+    const resizeObserver = new ResizeObserver(() => requestAnimationFrame(relayoutPretext));
+    resizeObserver.observe(document.body);
+
+    renderAll();
+    tick();
+    setInterval(tick, 1000);
+    setupPretext();
+  </script>
+</body>
+</html>

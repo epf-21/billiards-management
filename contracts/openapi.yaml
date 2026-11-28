@@ -2,7 +2,7 @@ openapi: 3.0.3
 
 info:
   title: Billiards Management API
-  description: API para la gestión de mesas, sesiones de juego, consumos y caja de un salón de billar.
+  description: API para la gestión de mesas, sesiones de juego, ventas de productos y caja de un salón de billar.
   version: 0.1.0
 
 servers:
@@ -48,14 +48,134 @@ components:
     LoginResponse:
       type: object
       required:
-        - token
+        - accessToken
+        - refreshToken
+        - expiresAt
         - user
+        - branches
       properties:
-        token:
+        accessToken:
           type: string
           example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        refreshToken:
+          type: string
+          example: 6f1d3c0e-...
+        expiresAt:
+          type: string
+          format: date-time
         user:
           $ref: '#/components/schemas/User'
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/Branch'
+        activeBranchId:
+          type: string
+          format: uuid
+          nullable: true
+
+    AccessTokenResponse:
+      type: object
+      required:
+        - accessToken
+        - expiresAt
+        - activeBranchId
+      properties:
+        accessToken:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        activeBranchId:
+          type: string
+          format: uuid
+
+    TokenPair:
+      type: object
+      required:
+        - accessToken
+        - refreshToken
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+
+    SelectBranchRequest:
+      type: object
+      required:
+        - branchId
+      properties:
+        branchId:
+          type: string
+          format: uuid
+
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+
+    LogoutRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+
+    Branch:
+      type: object
+      required:
+        - id
+        - name
+        - active
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Sucursal Principal
+        address:
+          type: string
+          nullable: true
+        active:
+          type: boolean
+        currency:
+          type: string
+          example: BOB
+
+    CreateBranchRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          example: Sucursal Centro
+        address:
+          type: string
+          nullable: true
+        tradeName:
+          type: string
+          example: Billiards Centro
+        currency:
+          type: string
+          example: BOB
+
+    UpdateBranchRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+        active:
+          type: boolean
 
     Role:
       type: string
@@ -92,6 +212,7 @@ components:
         - id
         - name
         - hourlyRate
+        - active
       properties:
         id:
           type: string
@@ -105,6 +226,9 @@ components:
           multipleOf: 0.01
           description: Precio por hora de juego.
           example: 20.00
+        active:
+          type: boolean
+          example: true
 
     TableStatus:
       type: string
@@ -121,6 +245,7 @@ components:
         - name
         - rateId
         - status
+        - active
       properties:
         id:
           type: string
@@ -131,8 +256,19 @@ components:
         rateId:
           type: string
           format: uuid
+        rateName:
+          type: string
+          example: Mesa estándar
+        hourlyRate:
+          type: number
+          format: double
+          multipleOf: 0.01
+          example: 15.00
         status:
           $ref: '#/components/schemas/TableStatus'
+        active:
+          type: boolean
+          example: true
 
     CreateTableRequest:
       type: object
@@ -146,6 +282,17 @@ components:
         rateId:
           type: string
           format: uuid
+
+    UpdateTableRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        rateId:
+          type: string
+          format: uuid
+        active:
+          type: boolean
 
     UpdateTableStatusRequest:
       type: object
@@ -185,6 +332,7 @@ components:
       type: object
       required:
         - id
+        - branchId
         - tableId
         - mode
         - status
@@ -193,9 +341,26 @@ components:
         id:
           type: string
           format: uuid
+        branchId:
+          type: string
+          format: uuid
         tableId:
           type: string
           format: uuid
+        tableName:
+          type: string
+          example: Mesa 1
+        rateId:
+          type: string
+          format: uuid
+        rateName:
+          type: string
+          example: Mesa estándar
+        hourlyRate:
+          type: number
+          format: double
+          multipleOf: 0.01
+          example: 15.00
         openedByUserId:
           type: string
           format: uuid
@@ -246,67 +411,174 @@ components:
           type: string
           format: uuid
 
-    Product:
+    ProductCategory:
       type: object
       required:
         - id
         - name
-        - category
-        - price
-        - stock
       properties:
         id:
           type: string
           format: uuid
         name:
           type: string
-          example: Coca-Cola
-        category:
+          example: bebidas
+
+    CreateProductCategoryRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          example: snacks
+
+    Product:
+      type: object
+      required:
+        - id
+        - branchId
+        - name
+        - categoryId
+        - price
+        - stock
+        - isService
+        - active
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        categoryName:
           type: string
           example: bebidas
+        name:
+          type: string
+          example: Coca-Cola
         price:
           type: number
           format: double
           multipleOf: 0.01
           description: Precio de venta.
           example: 3.00
+        cost:
+          type: number
+          format: double
+          multipleOf: 0.01
+          nullable: true
+          example: 2.00
         stock:
           type: integer
           example: 50
+        isService:
+          type: boolean
+          example: false
+        active:
+          type: boolean
+          example: true
 
     CreateProductRequest:
       type: object
       required:
         - name
-        - category
+        - categoryId
         - price
         - stock
       properties:
         name:
           type: string
           example: Agua mineral
-        category:
+        categoryId:
           type: string
-          example: bebidas
+          format: uuid
         price:
           type: number
           format: double
           multipleOf: 0.01
           example: 2.50
+        cost:
+          type: number
+          format: double
+          multipleOf: 0.01
+          nullable: true
+          example: 1.50
         stock:
           type: integer
           example: 100
+        isService:
+          type: boolean
+          example: false
 
-    CreateConsumptionRequest:
+    UpdateProductRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        categoryId:
+          type: string
+          format: uuid
+        price:
+          type: number
+          format: double
+          multipleOf: 0.01
+        cost:
+          type: number
+          format: double
+          multipleOf: 0.01
+          nullable: true
+        stock:
+          type: integer
+        isService:
+          type: boolean
+        active:
+          type: boolean
+
+    CreateRateRequest:
       type: object
       required:
-        - sessionId
+        - name
+        - hourlyRate
+      properties:
+        name:
+          type: string
+          example: Mesa estándar
+        hourlyRate:
+          type: number
+          format: double
+          multipleOf: 0.01
+          example: 15.00
+
+    UpdateRateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        hourlyRate:
+          type: number
+          format: double
+          multipleOf: 0.01
+          example: 18.00
+        active:
+          type: boolean
+
+    SaleStatus:
+      type: string
+      enum:
+        - pending
+        - paid
+        - voided
+
+    CreateSaleItemRequest:
+      type: object
+      required:
         - productId
         - quantity
       properties:
-        sessionId:
-          type: string
-          format: uuid
         productId:
           type: string
           format: uuid
@@ -314,6 +586,119 @@ components:
           type: integer
           minimum: 1
           example: 2
+
+    CreateSaleRequest:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/CreateSaleItemRequest'
+        customerId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Cliente opcional para la venta.
+        notes:
+          type: string
+          nullable: true
+          maxLength: 240
+
+    SaleItem:
+      type: object
+      required:
+        - id
+        - productId
+        - productName
+        - quantity
+        - unitPrice
+        - subtotal
+      properties:
+        id:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        productName:
+          type: string
+          example: Coca-Cola 350 ml
+        quantity:
+          type: integer
+          example: 2
+        unitPrice:
+          type: number
+          format: double
+          multipleOf: 0.01
+          example: 3.00
+        subtotal:
+          type: number
+          format: double
+          multipleOf: 0.01
+          example: 6.00
+
+    Sale:
+      type: object
+      required:
+        - id
+        - branchId
+        - status
+        - total
+        - items
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        cashShiftId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Turno en el que se cobró la venta. Puede ser null mientras no tenga pago.
+        customerId:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          $ref: '#/components/schemas/SaleStatus'
+        total:
+          type: number
+          format: double
+          multipleOf: 0.01
+          example: 6.00
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SaleItem'
+        createdByUserId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        voidedAt:
+          type: string
+          format: date-time
+          nullable: true
+        voidReason:
+          type: string
+          nullable: true
+
+    VoidSaleRequest:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          example: Cobro duplicado
 
     PaymentMethod:
       type: string
@@ -328,9 +713,16 @@ components:
         - amount
         - method
       properties:
-        sessionId:
+        accountId:
           type: string
           format: uuid
+          nullable: true
+          description: Cuenta de mesa que se cobra. Usar exactamente uno entre accountId y saleId.
+        saleId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Venta de productos que se cobra. Usar exactamente uno entre accountId y saleId.
         amount:
           type: number
           format: double
@@ -339,21 +731,41 @@ components:
           example: 15.00
         method:
           $ref: '#/components/schemas/PaymentMethod'
+        reference:
+          type: string
+          nullable: true
+          description: Número de comprobante de QR o transferencia.
+          example: QR-123456
 
     Payment:
       type: object
       required:
         - id
+        - branchId
+        - cashShiftId
         - amount
         - method
-        - createdAt
+        - paidAt
       properties:
         id:
           type: string
           format: uuid
-        sessionId:
+        branchId:
           type: string
           format: uuid
+        cashShiftId:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Presente si el pago es de una cuenta de mesa.
+        saleId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Presente si el pago es de una venta de productos.
         amount:
           type: number
           format: double
@@ -361,53 +773,172 @@ components:
           example: 15.00
         method:
           $ref: '#/components/schemas/PaymentMethod'
-        createdAt:
+        reference:
+          type: string
+          nullable: true
+        paidAt:
           type: string
           format: date-time
+
+    AccountStatus:
+      type: string
+      enum:
+        - pending
+        - paid
+        - voided
 
     Account:
       type: object
       required:
+        - id
+        - branchId
         - sessionId
+        - status
         - total
         - breakdown
+        - createdAt
       properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
         sessionId:
           type: string
           format: uuid
+        status:
+          $ref: '#/components/schemas/AccountStatus'
         total:
           type: number
           format: double
           multipleOf: 0.01
-          example: 25.00
+          example: 15.00
         breakdown:
           type: object
           required:
             - time
-            - consumptions
+            - discount
           properties:
             time:
               type: number
               format: double
               multipleOf: 0.01
               example: 15.00
-            consumptions:
+            discount:
               type: number
               format: double
               multipleOf: 0.01
-              example: 10.00
+              example: 0.00
+          description: La cuenta solo desglosa tiempo de mesa. Los productos se cobran en una venta aparte.
+        createdAt:
+          type: string
+          format: date-time
+
+    FinishSessionResponse:
+      type: object
+      required:
+        - session
+        - account
+      properties:
+        session:
+          $ref: '#/components/schemas/Session'
+        account:
+          $ref: '#/components/schemas/Account'
+
+    CashMovementType:
+      type: string
+      enum:
+        - income
+        - withdrawal
+        - expense
+        - refund
+
+    CreateCashMovementRequest:
+      type: object
+      required:
+        - type
+        - amount
+        - reason
+      properties:
+        type:
+          $ref: '#/components/schemas/CashMovementType'
+        amount:
+          type: number
+          format: double
+          multipleOf: 0.01
+          example: 10.00
+        reason:
+          type: string
+          example: Retiro del dueño
+        accountId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Cuenta devuelta cuando type = refund.
+        saleId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Venta devuelta cuando type = refund. Usar exactamente uno entre accountId y saleId.
+
+    CashMovement:
+      type: object
+      required:
+        - id
+        - branchId
+        - cashShiftId
+        - type
+        - amount
+        - reason
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: string
+          format: uuid
+        cashShiftId:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/CashMovementType'
+        amount:
+          type: number
+          format: double
+          multipleOf: 0.01
+          example: 10.00
+        reason:
+          type: string
+        accountId:
+          type: string
+          format: uuid
+          nullable: true
+        saleId:
+          type: string
+          format: uuid
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
 
     OpenCashShiftRequest:
       type: object
       required:
-        - openedAmount
+        - openingAmount
       properties:
-        openedAmount:
+        openingAmount:
           type: number
           format: double
           multipleOf: 0.01
           description: Efectivo inicial.
           example: 50.00
+        responsibleName:
+          type: string
+          nullable: true
+          description: Obligatorio cuando la cuenta que abre el turno es compartida.
+          example: Cajero Turno Mañana
 
     CashShiftStatus:
       type: string
@@ -419,13 +950,24 @@ components:
       type: object
       required:
         - id
+        - branchId
+        - openedByUserId
         - openedAt
         - status
-        - openedAmount
+        - openingAmount
       properties:
         id:
           type: string
           format: uuid
+        branchId:
+          type: string
+          format: uuid
+        openedByUserId:
+          type: string
+          format: uuid
+        responsibleName:
+          type: string
+          nullable: true
         openedAt:
           type: string
           format: date-time
@@ -433,12 +975,12 @@ components:
           type: string
           format: date-time
           nullable: true
-        openedAmount:
+        openingAmount:
           type: number
           format: double
           multipleOf: 0.01
           example: 50.00
-        closedAmount:
+        closingAmount:
           type: number
           format: double
           multipleOf: 0.01
@@ -446,7 +988,396 @@ components:
         status:
           $ref: '#/components/schemas/CashShiftStatus'
 
+    CloseCashShiftRequest:
+      type: object
+      required:
+        - countedAmount
+      properties:
+        countedAmount:
+          type: number
+          format: double
+          multipleOf: 0.01
+          example: 450.00
+
+    CashShiftCloseReport:
+      type: object
+      required:
+        - shift
+        - expectedAmount
+        - countedAmount
+        - difference
+        - totalsByMethod
+        - totalsByConcept
+      properties:
+        shift:
+          $ref: '#/components/schemas/CashShift'
+        expectedAmount:
+          type: number
+          format: double
+          multipleOf: 0.01
+          example: 450.00
+        countedAmount:
+          type: number
+          format: double
+          multipleOf: 0.01
+          example: 450.00
+        difference:
+          type: number
+          format: double
+          multipleOf: 0.01
+          example: 0.00
+        totalsByMethod:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+            multipleOf: 0.01
+        totalsByConcept:
+          type: object
+          required:
+            - time
+            - products
+          properties:
+            time:
+              type: number
+              format: double
+              multipleOf: 0.01
+              example: 150.00
+            products:
+              type: number
+              format: double
+              multipleOf: 0.01
+              example: 300.00
+
+    CreateUserRequest:
+      type: object
+      required:
+        - username
+        - password
+        - fullName
+        - role
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+        fullName:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        branchIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        active:
+          type: boolean
+
+    AssignBranchesRequest:
+      type: object
+      required:
+        - branchIds
+      properties:
+        branchIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    Health:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          example: ok
+
 paths:
+  /health:
+    get:
+      summary: Estado del servicio
+      tags:
+        - System
+      responses:
+        '200':
+          description: Servicio disponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Base de datos no disponible
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/refresh:
+    post:
+      summary: Renovar token de acceso
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Token renovado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '401':
+          description: Refresh token inválido o revocado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/select-branch:
+    post:
+      summary: Seleccionar la sucursal activa
+      tags:
+        - Auth
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SelectBranchRequest'
+      responses:
+        '200':
+          description: Sucursal seleccionada y token actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessTokenResponse'
+        '403':
+          description: El usuario no tiene acceso a esa sucursal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/auth/logout:
+    post:
+      summary: Cerrar sesión
+      tags:
+        - Auth
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogoutRequest'
+      responses:
+        '204':
+          description: Sesión cerrada
+
+  /api/v1/me/branches:
+    get:
+      summary: Listar sucursales del usuario autenticado
+      tags:
+        - Branches
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Sucursales disponibles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Branch'
+
+  /api/v1/branches:
+    get:
+      summary: Listar sucursales
+      tags:
+        - Branches
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de sucursales
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Branch'
+    post:
+      summary: Crear sucursal (solo administrador)
+      tags:
+        - Branches
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBranchRequest'
+      responses:
+        '201':
+          description: Sucursal creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branch'
+        '403':
+          description: No autorizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/branches/{branchId}:
+    patch:
+      summary: Actualizar sucursal (solo administrador)
+      tags:
+        - Branches
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: branchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBranchRequest'
+      responses:
+        '200':
+          description: Sucursal actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branch'
+
+  /api/v1/rates:
+    get:
+      summary: Listar tarifas de la sucursal activa
+      tags:
+        - Rates
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de tarifas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Rate'
+    post:
+      summary: Crear tarifa
+      tags:
+        - Rates
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRateRequest'
+      responses:
+        '201':
+          description: Tarifa creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rate'
+
+  /api/v1/rates/{rateId}:
+    patch:
+      summary: Actualizar tarifa
+      tags:
+        - Rates
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: rateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRateRequest'
+      responses:
+        '200':
+          description: Tarifa actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rate'
+
+  /api/v1/product-categories:
+    get:
+      summary: Listar categorías de productos
+      tags:
+        - Products
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de categorías
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductCategory'
+    post:
+      summary: Crear categoría de productos
+      tags:
+        - Products
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductCategoryRequest'
+      responses:
+        '201':
+          description: Categoría creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCategory'
+
   /api/v1/auth/login:
     post:
       summary: Iniciar sesión
@@ -541,6 +1472,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+    patch:
+      summary: Actualizar mesa
+      tags:
+        - Tables
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tableId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTableRequest'
+      responses:
+        '200':
+          description: Mesa actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Table'
 
   /api/v1/tables/{tableId}/status:
     patch:
@@ -571,6 +1528,21 @@ paths:
                 $ref: '#/components/schemas/Table'
 
   /api/v1/sessions:
+    get:
+      summary: Listar sesiones de la sucursal activa
+      tags:
+        - Sessions
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de sesiones
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Session'
     post:
       summary: Iniciar una sesión de juego
       tags:
@@ -685,11 +1657,11 @@ paths:
             format: uuid
       responses:
         '200':
-          description: Sesión finalizada
+          description: Sesión finalizada y cuenta generada
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Session'
+                $ref: '#/components/schemas/FinishSessionResponse'
 
   /api/v1/products:
     get:
@@ -727,40 +1699,146 @@ paths:
               schema:
                 $ref: '#/components/schemas/Product'
 
-  /api/v1/consumptions:
-    post:
-      summary: Registrar un consumo en una sesión
+  /api/v1/products/{productId}:
+    patch:
+      summary: Actualizar producto
       tags:
-        - Consumptions
+        - Products
       security:
         - bearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateConsumptionRequest'
+              $ref: '#/components/schemas/UpdateProductRequest'
       responses:
-        '201':
-          description: Consumo registrado y stock descontado
+        '200':
+          description: Producto actualizado
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  sessionId:
-                    type: string
-                    format: uuid
-                  productId:
-                    type: string
-                    format: uuid
-                  quantity:
-                    type: integer
-                  stock:
-                    type: integer
-                    description: Stock restante del producto
+                $ref: '#/components/schemas/Product'
+
+  /api/v1/sales:
+    get:
+      summary: Listar ventas de productos de la sucursal
+      tags:
+        - Sales
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Ventas de productos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Sale'
+    post:
+      summary: Registrar una venta de productos independiente de la mesa
+      tags:
+        - Sales
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+          description: Clave para evitar ventas duplicadas por reintentos.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSaleRequest'
+      responses:
+        '201':
+          description: Venta registrada y stock descontado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sale'
         '409':
           description: Stock insuficiente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/sales/{saleId}:
+    get:
+      summary: Obtener una venta de productos
+      tags:
+        - Sales
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: saleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Detalle de la venta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sale'
+        '404':
+          description: Venta no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/sales/{saleId}/void:
+    post:
+      summary: Anular una venta completa y devolver el stock
+      tags:
+        - Sales
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: saleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoidSaleRequest'
+      responses:
+        '200':
+          description: Venta anulada y stock devuelto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sale'
+        '404':
+          description: Venta no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: La venta ya está anulada
           content:
             application/json:
               schema:
@@ -807,13 +1885,19 @@ paths:
           schema:
             type: string
             format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseCashShiftRequest'
       responses:
         '200':
-          description: Caja cerrada
+          description: Caja cerrada con reporte
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CashShift'
+                $ref: '#/components/schemas/CashShiftCloseReport'
 
   /api/v1/cash/payments:
     post:
@@ -822,6 +1906,13 @@ paths:
         - Cash
       security:
         - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema:
+            type: string
+          description: Clave para evitar pagos duplicados por reintentos.
       requestBody:
         required: true
         content:
@@ -835,6 +1926,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Payment'
+
+  /api/v1/cash/movements:
+    post:
+      summary: Registrar un movimiento de caja
+      tags:
+        - Cash
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCashMovementRequest'
+      responses:
+        '201':
+          description: Movimiento registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashMovement'
 
   /api/v1/cash/accounts/{sessionId}:
     get:
@@ -880,3 +1992,80 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+    post:
+      summary: Crear usuario (solo administrador)
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '409':
+          description: Usuario duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/users/{userId}:
+    patch:
+      summary: Actualizar usuario (solo administrador)
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: Usuario actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+
+  /api/v1/users/{userId}/branches:
+    put:
+      summary: Asignar sucursales a un usuario (solo administrador)
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignBranchesRequest'
+      responses:
+        '204':
+          description: Sucursales asignadas

@@ -27,11 +27,17 @@ Enum estado_cuenta {
   anulada
 }
 
+Enum estado_venta {
+  pendiente
+  pagada
+  anulada
+}
+
 Enum metodo_pago {
   efectivo
   qr
   transferencia
-  saldo_prepago  [note: '[F3] Se descuenta del saldo del cliente (movimientos_saldo tipo consumo)']
+  saldo_prepago  [note: '[F3] Se descuenta del saldo del cliente (movimientos_saldo tipo consumo); aplica a cuentas y ventas de productos']
   credito        [note: '[F3] Queda como deuda del cliente (creditos)']
 }
 
@@ -52,8 +58,8 @@ Enum tipo_descuento {
 // [F2]
 Enum aplica_descuento {
   tiempo    [note: 'Se calcula sobre monto_tiempo']
-  consumos  [note: 'Se calcula sobre monto_consumos']
-  total     [note: 'Se calcula sobre monto_tiempo + monto_consumos']
+  consumos  [note: 'LEGACY: ya no se usa; los productos se venden aparte de la mesa']
+  total     [note: 'Se calcula sobre monto_tiempo (la cuenta ya no incluye productos)']
 }
 
 // [F6]
@@ -65,7 +71,7 @@ Enum origen_descuento {
 // [F3]
 Enum tipo_movimiento_saldo {
   recarga    [note: 'El cliente compra saldo prepago']
-  consumo    [note: 'El saldo se usa para pagar una cuenta']
+  consumo    [note: 'El saldo se usa para pagar una cuenta o una venta de productos']
   ajuste     [note: 'Correccion manual del saldo']
   reembolso  [note: 'Devuelve saldo al anular una cuenta que se pago con saldo']
 }
@@ -230,6 +236,7 @@ Table tarifas {
   sucursal_id uuid [not null, ref: > sucursales.id] // [F1]
   nombre varchar(60) [not null, note: 'Ej: "Mesa nueva", "Mesa estandar". Unico dentro de la sucursal']
   precio_hora numeric(12,2) [not null, note: 'Precio de una hora de juego, con dos decimales. Solo editable cuando no hay sesiones activas ni en pausa']
+  activo boolean [not null, default: true]
   creado_en timestamptz [not null, default: `now()`]
   actualizado_en timestamptz [not null, default: `now()`]
 
@@ -243,6 +250,7 @@ Table mesas {
   tarifa_id uuid [not null, ref: > tarifas.id, note: 'Debe ser una tarifa de la misma sucursal (validar en el backend)']
   nombre varchar(60) [not null, note: 'Ej: "Mesa 1". Unico dentro de la sucursal']
   estado estado_mesa [not null, default: 'libre']
+  activo boolean [not null, default: true]
   creado_en timestamptz [not null, default: `now()`]
   actualizado_en timestamptz [not null, default: `now()`]
 
@@ -274,6 +282,8 @@ Table sesiones_juego {
   id uuid [pk, default: `gen_random_uuid()`]
   sucursal_id uuid [not null, ref: > sucursales.id, note: 'Debe coincidir con la sucursal de la mesa']
   mesa_id uuid [not null, ref: > mesas.id, note: 'Mesa actual; cada cambio queda registrado en cambios_mesa']
+  tarifa_id uuid [not null, ref: > tarifas.id, note: 'Tarifa vigente de la mesa actual']
+  precio_hora numeric(12,2) [not null, note: 'Snapshot del precio por hora de la mesa actual']
   abierta_por_usuario_id uuid [not null, ref: > usuarios.id]
   cliente_id uuid [ref: > clientes.id, note: '[F3] Opcional. Cliente que jugo la sesion']
   reserva_id uuid [unique, ref: - reservas.id, note: '[F5] Opcional: reserva que dio origen a la sesion']
@@ -288,7 +298,7 @@ Table sesiones_juego {
   actualizado_en timestamptz [not null, default: `now()`]
 
 
-  Note: 'Solo puede haber una sesion activa o en pausa por mesa.'
+  Note: 'Solo puede haber una sesion activa o en pausa por mesa. Se refuerza con un indice unico parcial en SQL.'
 }
 
 Table pausas_sesion {
@@ -306,12 +316,13 @@ Table cambios_mesa {
   mesa_destino_id uuid [not null, ref: > mesas.id, note: 'Debe ser de la misma sucursal que mesa_origen']
   cambiada_en timestamptz [not null]
   minutos_jugados integer [not null, note: 'Minutos jugados en mesa_origen en ese tramo (desde el cambio anterior o el inicio), sin contar pausas']
-  monto_acumulado numeric(12,2) [not null, note: 'Monto del tramo = minutos_jugados x precio_hora de mesa_origen / 60, redondeado a dos decimales. Es el precio de lista: el efecto de una promocion se calcula aparte en descuentos']
+  precio_hora numeric(12,2) [not null, note: 'Snapshot de la tarifa de la mesa origen en ese tramo']
+  monto_acumulado numeric(12,2) [not null, note: 'Monto del tramo para mostrar. El total de la cuenta suma los tramos sin redondear y redondea una sola vez']
 
 }
 
 // ---------------------------------------------------------------
-// Productos y consumos
+// Productos, ventas y detalle
 // ---------------------------------------------------------------
 
 Table categorias_producto {
@@ -328,19 +339,39 @@ Table productos {
   costo numeric(12,2) [note: '[F4] Costo de compra, para calcular la ganancia. Se actualiza con la ultima compra']
   stock integer [not null, default: 0, note: 'Saldo actual. Debe coincidir con la suma de movimientos_inventario']
   es_servicio boolean [not null, default: false, note: '[F4] true = sin stock (ej. alquiler de tacos)']
+  activo boolean [not null, default: true]
   creado_en timestamptz [not null, default: `now()`]
   actualizado_en timestamptz [not null, default: `now()`]
 }
 
-Table consumos {
+Table ventas {
   id uuid [pk, default: `gen_random_uuid()`]
-  sucursal_id uuid [not null, ref: > sucursales.id, note: 'Debe coincidir con la sucursal de la sesion']
-  sesion_juego_id uuid [not null, ref: > sesiones_juego.id]
-  producto_id uuid [not null, ref: > productos.id]
-  cantidad integer [not null, default: 1]
-  precio_unitario numeric(12,2) [not null, note: 'Copia de productos.precio al momento de la venta']
+  sucursal_id uuid [not null, ref: > sucursales.id, note: 'Debe coincidir con la sucursal del turno y de los productos']
+  turno_caja_id uuid [ref: > turnos_caja.id, note: 'Turno en el que se cobra la venta. NULL hasta que se registre el pago; todo pago exige un turno abierto']
+  cliente_id uuid [ref: > clientes.id, note: 'Opcional: venta sin cliente registrado']
+  monto_total numeric(12,2) [not null, note: 'Suma de detalle_ventas.subtotal. Se guarda para que la venta no cambie']
+  estado estado_venta [not null, default: 'pendiente', note: 'pendiente = falta cobro; pagada = cobrada; anulada = devolucion total']
+  clave_idempotencia varchar(120) [note: 'Opcional. Evita duplicar la venta en reintentos; unica por sucursal y usuario']
+  notas varchar(240)
+  anulada_por_usuario_id uuid [ref: > usuarios.id]
+  motivo_anulacion varchar(200) [note: 'Obligatorio si estado = anulada']
+  anulada_en timestamptz
   creado_por_usuario_id uuid [not null, ref: > usuarios.id]
   creado_en timestamptz [not null, default: `now()`]
+
+  Note: 'Venta directa de productos, independiente de mesas y sesiones. No se suma a la cuenta de ninguna mesa: se cobra y se registra en su propio comprobante. Una venta puede tener varios detalles.'
+}
+
+Table detalle_ventas {
+  id uuid [pk, default: `gen_random_uuid()`]
+  venta_id uuid [not null, ref: > ventas.id, note: 'Venta a la que pertenece el detalle']
+  producto_id uuid [not null, ref: > productos.id]
+  nombre_producto varchar(120) [not null, note: 'Snapshot del nombre al momento de la venta']
+  cantidad integer [not null]
+  precio_unitario numeric(12,2) [not null, note: 'Snapshot de productos.precio al momento de la venta']
+  subtotal numeric(12,2) [note: 'Columna generada = cantidad * precio_unitario']
+
+  Note: 'El detalle es inmutable: no se quitan lineas de una venta. Si algo esta mal, se anula la venta completa y se devuelve el stock. UNIQUE (venta_id, producto_id): el mismo producto se agrupa en una sola linea.'
 }
 
 // ---------------------------------------------------------------
@@ -382,7 +413,7 @@ Table movimientos_inventario {
   tipo tipo_movimiento_inventario [not null]
   cantidad integer [not null, note: 'Con signo: positivo = entrada, negativo = salida']
   detalle_compra_id uuid [ref: > detalle_compras.id, note: 'Si el movimiento viene de una compra']
-  consumo_id uuid [ref: > consumos.id, note: 'Si el movimiento viene de una venta']
+  detalle_venta_id uuid [ref: > detalle_ventas.id, note: 'Si el movimiento viene de una venta de productos']
   motivo varchar(200) [note: 'Obligatorio en ajustes y mermas']
   usuario_id uuid [not null, ref: > usuarios.id]
   creado_en timestamptz [not null, default: `now()`]
@@ -406,19 +437,18 @@ Table turnos_caja {
   cerrado_en timestamptz
 
 
-  Note: 'Solo puede haber un turno abierto por sucursal.'
+  Note: 'Solo puede haber un turno abierto por sucursal. Se refuerza con un indice unico parcial en SQL.'
 }
 
 Table cuentas {
   id uuid [pk, default: `gen_random_uuid()`]
   sucursal_id uuid [not null, ref: > sucursales.id, note: 'Debe coincidir con la sucursal de la sesion y del turno']
-  sesion_juego_id uuid [not null, unique, note: 'Una cuenta por sesion']
+  sesion_juego_id uuid [not null, unique, note: 'Una cuenta por sesion. La cuenta solo cobra tiempo de mesa']
   turno_caja_id uuid [ref: > turnos_caja.id, note: 'Turno en el que se cobra la cuenta. Debe ser de la misma sucursal que la mesa de la sesion (validar en el backend)']
   cliente_id uuid [ref: > clientes.id, note: '[F3] Cliente al que se cobra; necesario para pagar con saldo o a credito']
   monto_tiempo numeric(12,2) [not null, note: 'Cobro por tiempo a precio de lista: suma del monto de cada tramo (cada uno ya redondeado a dos decimales). Se calcula y guarda al finalizar la sesion, asi un cambio de tarifa nunca altera cuentas antiguas']
-  monto_consumos numeric(12,2) [not null, default: 0, note: 'Cobro por productos']
-  monto_descuento numeric(12,2) [not null, default: 0, note: '[F2] Suma de descuentos.monto_aplicado de la sesion (manuales y de promocion). Nunca puede superar monto_tiempo + monto_consumos']
-  monto_total numeric(12,2) [not null, note: 'tiempo + consumos - descuento, guardado para que las cuentas antiguas no cambien']
+  monto_descuento numeric(12,2) [not null, default: 0, note: '[F2] Suma de descuentos.monto_aplicado de la sesion (manuales y de promocion). Nunca puede superar monto_tiempo']
+  monto_total numeric(12,2) [not null, note: 'tiempo - descuento, guardado para que las cuentas antiguas no cambien']
   estado estado_cuenta [not null, default: 'pendiente']
   anulada_por_usuario_id uuid [ref: > usuarios.id, note: '[F2] Quien anulo la cuenta. Requiere permiso cuentas.anular']
   motivo_anulacion varchar(200) [note: '[F2] Obligatorio si estado = anulada']
@@ -426,19 +456,23 @@ Table cuentas {
   creado_en timestamptz [not null, default: `now()`]
 
 
-  Note: '[F2] Anular una cuenta ya pagada no borra sus pagos (quedan como historial): el efectivo devuelto al cliente se registra como un movimiento de caja tipo devolucion enlazado a la cuenta. Si se pago con saldo, se devuelve el saldo (movimientos_saldo tipo reembolso); si quedo a credito, el credito pasa a anulado. Los reportes de ingresos excluyen las cuentas anuladas. Toda anulacion queda en registro_auditoria.'
+  Note: 'La cuenta solo cobra tiempo de mesa; los productos se venden aparte en ventas. [F2] Anular una cuenta ya pagada no borra sus pagos (quedan como historial): el efectivo devuelto al cliente se registra como un movimiento de caja tipo devolucion enlazado a la cuenta. Si se pago con saldo, se devuelve el saldo (movimientos_saldo tipo reembolso); si quedo a credito, el credito pasa a anulado. Los reportes de ingresos excluyen las cuentas anuladas. Toda anulacion queda en registro_auditoria.'
 }
 
 Table pagos {
   id uuid [pk, default: `gen_random_uuid()`]
   sucursal_id uuid [not null, ref: > sucursales.id, note: 'Debe coincidir con la sucursal de la cuenta y del turno']
   turno_caja_id uuid [not null, ref: > turnos_caja.id, note: 'Turno en el que se cobra el pago']
-  cuenta_id uuid [not null, ref: > cuentas.id]
+  cuenta_id uuid [ref: > cuentas.id, note: 'NULL si el pago corresponde a una venta de productos']
+  venta_id uuid [ref: > ventas.id, note: 'NULL si el pago corresponde a una cuenta de mesa']
   metodo metodo_pago [not null]
-  monto numeric(12,2) [not null, note: 'Una cuenta puede tener varios pagos (metodos mixtos o cuenta dividida)']
+  monto numeric(12,2) [not null, note: 'Una cuenta o venta puede tener varios pagos (metodos mixtos o pago dividido)']
   referencia varchar(80) [note: '[F2] Numero de comprobante del QR o de la transferencia. NULL en efectivo']
+  clave_idempotencia varchar(120) [note: 'Opcional. Evita duplicar el pago en reintentos de red; unica por sucursal y usuario']
   pagado_en timestamptz [not null, default: `now()`]
   creado_por_usuario_id uuid [not null, ref: > usuarios.id]
+
+  Note: 'Cada pago se aplica exactamente a una cuenta o a una venta, nunca a ambas.'
 }
 
 Ref: cuentas.sesion_juego_id - sesiones_juego.id
@@ -455,7 +489,7 @@ Table descuentos {
   promocion_id uuid [ref: > promociones.id, note: '[F6] Solo si origen = promocion_dia']
   tipo tipo_descuento [not null, note: 'En los descuentos generados por el sistema es siempre monto_fijo']
   valor numeric(12,2) [not null, note: 'Porcentaje (1-100) o monto fijo con dos decimales, segun tipo. En los generados por el sistema es el monto ya calculado']
-  aplica_a aplica_descuento [not null, default: 'total', note: 'Sobre el tiempo, sobre los consumos o sobre el total. Los generados por el sistema aplican siempre al tiempo']
+  aplica_a aplica_descuento [not null, default: 'total', note: 'Sobre el tiempo o sobre el total de la cuenta. El valor consumos es legacy y ya no se usa: los productos se venden aparte']
   monto_aplicado numeric(12,2) [note: 'Descuento ya calculado en moneda. NULL mientras la sesion esta en curso; se llena al generar la cuenta']
   motivo varchar(200) [not null, note: 'En los generados por el sistema se completa solo (ej. Promocion: Martes de 12 Bs la hora)']
   autorizado_por_usuario_id uuid [ref: > usuarios.id, note: 'Quien lo autoriza (permiso descuentos.autorizar). El backend puede exigirlo a partir de cierto monto o porcentaje. No aplica a los generados por el sistema']
@@ -476,12 +510,13 @@ Table movimientos_caja {
   tipo tipo_movimiento_caja [not null]
   monto numeric(12,2) [not null, note: 'Siempre positivo; el signo lo da el tipo']
   motivo varchar(200) [not null]
-  cuenta_id uuid [ref: > cuentas.id, note: 'Obligatorio si tipo = devolucion']
+  cuenta_id uuid [ref: > cuentas.id, note: 'Cuenta de mesa devuelta si tipo = devolucion']
+  venta_id uuid [ref: > ventas.id, note: 'Venta de productos devuelta si tipo = devolucion']
   usuario_id uuid [not null, ref: > usuarios.id]
   creado_en timestamptz [not null, default: `now()`]
 
 
-  Note: 'Efectivo esperado al cierre del turno = monto_apertura + pagos en efectivo + recargas de saldo en efectivo + abonos de credito en efectivo + inscripciones a torneos en efectivo (todos del turno) + ingresos - retiros - gastos - devoluciones. Se compara con turnos_caja.monto_cierre para detectar diferencias. Solo se pueden registrar movimientos en un turno abierto.'
+  Note: 'Efectivo esperado al cierre del turno = monto_apertura + pagos en efectivo + recargas de saldo en efectivo + abonos de credito en efectivo + inscripciones a torneos en efectivo (todos del turno) + ingresos - retiros - gastos - devoluciones. Se compara con turnos_caja.monto_cierre para detectar diferencias. Solo se pueden registrar movimientos en un turno abierto. Una devolucion apunta a una cuenta o a una venta, nunca a ambas.'
 }
 
 // ---------------------------------------------------------------
@@ -527,26 +562,28 @@ Table movimientos_saldo {
   monto numeric(12,2) [not null, note: 'Con signo: positivo suma saldo (recarga, reembolso), negativo lo descuenta (consumo)']
   paquete_id uuid [ref: > paquetes_prepago.id, note: 'Solo en recargas por paquete']
   cuenta_id uuid [ref: > cuentas.id, note: 'Cuenta pagada con saldo (tipo consumo) o anulada (tipo reembolso)']
+  venta_id uuid [ref: > ventas.id, note: 'Venta pagada con saldo o reembolsada']
   turno_caja_id uuid [ref: > turnos_caja.id, note: 'Turno en el que se cobro la recarga']
   metodo metodo_pago [note: 'Solo para recargas: efectivo, qr o transferencia (CHECK)']
   vence_en timestamptz [note: 'Fecha de vencimiento del saldo recargado, si el paquete tiene vigencia']
   creado_por_usuario_id uuid [not null, ref: > usuarios.id]
   creado_en timestamptz [not null, default: `now()`]
 
-  Note: 'Libro del saldo: el saldo de un cliente es la suma de sus movimientos.'
+  Note: 'Libro del saldo: el saldo de un cliente es la suma de sus movimientos. Si tipo = consumo, se enlaza exactamente una cuenta o una venta.'
 }
 
 Table creditos {
   id uuid [pk, default: `gen_random_uuid()`]
   cliente_id uuid [not null, ref: > clientes.id]
-  cuenta_id uuid [not null, unique, ref: - cuentas.id]
+  cuenta_id uuid [unique, ref: > cuentas.id, note: 'NULL si el credito nace de una venta de productos']
+  venta_id uuid [unique, ref: > ventas.id, note: 'NULL si el credito nace de una cuenta de mesa']
   monto_original numeric(12,2) [not null]
   monto_pendiente numeric(12,2) [not null]
   estado estado_credito [not null, default: 'pendiente']
   vence_en date
   creado_en timestamptz [not null, default: `now()`]
 
-  Note: 'Se crea cuando una cuenta se paga total o parcialmente con metodo credito (fiado).'
+  Note: 'Se crea cuando una cuenta o una venta se paga total o parcialmente con metodo credito (fiado). El origen es exactamente una cuenta o una venta.'
 }
 
 Table abonos_credito {

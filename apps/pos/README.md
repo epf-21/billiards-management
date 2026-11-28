@@ -1,17 +1,34 @@
-# pos
+# Punto de venta local
 
-A new Flutter project.
+App Flutter local-first para operar un salón de billar sin internet, sin backend y sin PostgreSQL.
 
-## Getting Started
+## Estado
 
-This project is a starting point for a Flutter application.
+Fase 0: fundaciones.
 
-A few resources to get you started if this is your first Flutter project:
+- Flutter + Drift + SQLite.
+- 16 tablas locales.
+- Tema modular y fuentes empaquetadas.
+- Shell de navegación y diagnóstico de base.
+- Tests y CI Flutter.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Comandos
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter pub get
+flutter pub run build_runner build
+flutter analyze
+flutter test
+flutter run -d linux
+```
+
+La base se guarda en el directorio de soporte de la app como `billiards.sqlite`.
+
+## Reglas
+
+- Sin red en runtime.
+- Sin backend.
+- Dinero en centavos enteros.
+- Colores solo en `lib/core/theme/app_colors.dart`.
+- Widgets compartidos en `lib/presentation/shared/widgets/`.
+- La UI no ejecuta SQL.

@@ -75,7 +75,7 @@ Las reglas que no dependen de ningún framework: calcular el cobro de una sesió
 
 ## 3. Backend: `apps/api` (Go)
 
-Organización: **por capa** de Clean Architecture (`domain`, `application`, `presentation`, `infrastructure`) y, dentro de cada capa, **por feature** de dominio (`tables`, `sessions`, `products`, `consumptions`, `cash`, `users`). Todos los nombres de carpetas y archivos van en inglés.
+Organización: **por capa** de Clean Architecture (`domain`, `application`, `presentation`, `infrastructure`) y, dentro de cada capa, **por feature** de dominio (`tables`, `sessions`, `products`, `sales`, `cash`, `users`). Todos los nombres de carpetas y archivos van en inglés.
 
 ```
 apps/api/
@@ -98,9 +98,9 @@ apps/api/
 │   │   │   ├── repository.go
 │   │   │   └── errors.go
 │   │   ├── products/
-│   │   ├── consumptions/
+│   │   ├── sales/
 │   │   ├── cash/
-│   │   │   ├── account.go            # Tiempo + consumos
+│   │   │   ├── account.go            # Tiempo - descuento; productos aparte
 │   │   │   ├── payment.go            # Efectivo, QR, transferencia
 │   │   │   ├── cash_shift.go         # Apertura/cierre
 │   │   │   └── repository.go
@@ -124,9 +124,13 @@ apps/api/
 │   │   │   ├── change_table.go
 │   │   │   └── finish_session.go
 │   │   ├── products/
-│   │   ├── consumptions/
+│   │   ├── sales/
+│   │   │   ├── create_sale.go
+│   │   │   ├── void_sale.go
+│   │   │   └── dto.go
 │   │   ├── cash/
 │   │   │   ├── charge_account.go
+│   │   │   ├── charge_sale.go
 │   │   │   ├── open_cash_shift.go
 │   │   │   ├── close_cash_shift.go
 │   │   │   └── shift_report.go
@@ -140,7 +144,7 @@ apps/api/
 │   │   │   │   └── dto.go
 │   │   │   ├── sessions/
 │   │   │   ├── products/
-│   │   │   ├── consumptions/
+│   │   │   ├── sales/
 │   │   │   ├── cash/
 │   │   │   └── users/
 │   │   └── ws/                       # (opcional) eventos en tiempo real
@@ -151,7 +155,7 @@ apps/api/
 │   │   │   │   └── repository.go     # Implementa domain.TableRepository
 │   │   │   ├── sessions/
 │   │   │   ├── products/
-│   │   │   ├── consumptions/
+│   │   │   ├── sales/
 │   │   │   ├── cash/
 │   │   │   └── users/
 │   │   ├── platform/                 # Infraestructura transversal
@@ -222,7 +226,7 @@ infrastructure/postgres/sessions/repository.go  (guarda en PostgreSQL)
 
 ## 4. App Flutter: `apps/pos`
 
-Organización: **por capa** (`domain`, `application`, `presentation`, `infrastructure`) y, dentro de cada capa, **por feature** (`auth`, `tables`, `sessions`, `consumptions`, `cash`, `configuration`). Todos los nombres de carpetas y archivos van en inglés.
+Organización: **por capa** (`domain`, `application`, `presentation`, `infrastructure`) y, dentro de cada capa, **por feature** (`auth`, `tables`, `sessions`, `sales`, `cash`, `configuration`). Todos los nombres de carpetas y archivos van en inglés.
 
 ```
 apps/pos/
@@ -239,7 +243,7 @@ apps/pos/
 │   │   │       └── auth_repository.dart   # Contrato abstracto
 │   │   ├── tables/
 │   │   ├── sessions/
-│   │   ├── consumptions/
+│   │   ├── sales/
 │   │   ├── cash/
 │   │   ├── configuration/
 │   │   └── shared/
@@ -253,7 +257,7 @@ apps/pos/
 │   │   │       └── logout.dart
 │   │   ├── tables/
 │   │   ├── sessions/
-│   │   ├── consumptions/
+│   │   ├── sales/
 │   │   ├── cash/
 │   │   │   └── usecases/
 │   │   │       └── charge_account.dart
@@ -267,7 +271,7 @@ apps/pos/
 │   │   │   └── state/                # Providers/Notifiers (Riverpod) o Blocs
 │   │   ├── tables/
 │   │   ├── sessions/
-│   │   ├── consumptions/
+│   │   ├── sales/
 │   │   ├── cash/
 │   │   │   ├── pages/
 │   │   │   └── state/
@@ -288,7 +292,7 @@ apps/pos/
 │       │       └── auth_repository_impl.dart
 │       ├── tables/
 │       ├── sessions/
-│       ├── consumptions/
+│       ├── sales/
 │       ├── cash/
 │       ├── configuration/
 │       └── shared/
@@ -421,7 +425,7 @@ scripts/
 ## 7. Convenciones
 
 - **Idioma**: **inglés** para nombres de carpetas y archivos (`tables`, `sessions`, `account`, `cash_shift`) para que backend, base de datos y app hablen igual. La documentación puede estar en español.
-- **Mismo nombre de feature en todas las capas**: `auth`, `tables`, `sessions`, `consumptions`, `cash` y `configuration` se repiten igual dentro de `domain/`, `application/`, `presentation/` e `infrastructure/`, lo que facilita ubicar el código.
+- **Mismo nombre de feature en todas las capas**: `auth`, `tables`, `sessions`, `sales`, `cash` y `configuration` se repiten igual dentro de `domain/`, `application/`, `presentation/` e `infrastructure/`, lo que facilita ubicar el código.
 - **Commits y ramas**: un cambio que toque el contrato debe incluir en el mismo commit el `openapi.yaml`, el backend y el cliente regenerado.
 - **Decisiones importantes** se registran en `docs/decisiones/` (un archivo corto por decisión).
 
@@ -434,7 +438,7 @@ scripts/
 3. Implementar el dominio de pricing y sesión con pruebas, sin HTTP ni base de datos.
 4. Implementar `tables` y `rates` como primer slice vertical del backend.
 5. Implementar `sessions` sobre el dominio probado.
-6. Implementar `consumptions` y `cash` con cierre de turno.
+6. Implementar `sales` y `cash` con cierre de turno.
 7. Construir el POS mínimo sobre esos endpoints.
 
 El primer slice que debe funcionar de punta a punta es: login, elegir sucursal, abrir turno, abrir sesión, finalizar, cobrar y cerrar turno con esperado contra contado.

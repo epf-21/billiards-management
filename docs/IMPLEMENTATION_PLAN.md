@@ -15,26 +15,61 @@ Fuentes de verdad:
 - `docs/decisiones/ADR-001-dinero-y-cobro.md`
 - `docs/decisiones/ADR-002-idioma-modelo.md`
 - `docs/decisiones/ADR-003-alcance-mvp.md`
+- `docs/decisiones/ADR-012-ventas-independientes.md`
 
 Regla principal: este plan no crea requisitos nuevos. Los IDs `SPEC` son etiquetas de trazabilidad para requisitos que ya existen en los documentos anteriores. Cuando un requisito no está definido, se registra como decisión pendiente y no se implementa.
 
 ---
 
+## Estado de ejecución
+
+Actualizado: 2026-11-27
+
+- F0-T1: completado (`docs/specs/README.md`, `docs/specs/SPEC-000-foundations.md`).
+- F0-T2: completado (ADR-004 autenticación, ADR-005 concurrencia, ADR-006 tiempo fijo y ADR-007 multi-tenant).
+- F0-T3: completado (`apps/api/cmd/server`).
+- F0-T4: completado (pool PostgreSQL y `GET /health`).
+- F0-T5: completado (request ID, recuperación de panics y error JSON).
+- F0-T6: completado (`internal/infrastructure/bootstrap`).
+- F0-T7: completado (`make api-test` con smoke tests).
+- F0-T8: completado (`.github/workflows/ci.yml`).
+- F0-T9: verificado (`goose`, migraciones y seed).
+- F0-T10: completado.
+- F0: completado.
+- F1: completado (auth, refresh, logout, sucursales, usuarios, auditoría y CRUD de sucursales).
+- F2: completado (tarifas, mesas, categorías y productos, baja lógica y permisos).
+- F3: completado (sesiones, pausas, cambios de mesa, pricing y cuenta de tiempo).
+- F4: completado (ventas independientes, detalle, stock, anulación y cuenta solo de tiempo).
+- F5: completado (turnos, pagos de cuentas y ventas, movimientos y reporte por tiempo/productos).
+- OpenAPI: reconstruido con catálogo, sesiones, ventas de productos y caja del MVP.
+- D-01: resuelta (JWT + refresh rotativo).
+- D-02: resuelta (índices únicos parciales para sesión y turno).
+- D-03: resuelta (la tarifa clasifica la mesa).
+- D-04: resuelta (tiempo fijo cobra minutos jugados).
+- D-06: resuelta (baja lógica con `active`).
+- D-07: resuelta (un negocio por despliegue).
+- D-09: resuelta (`cash_movements` como libro de efectivo).
+- D-10: resuelta (reporte de cierre por método y concepto).
+- D-15: resuelta (ventas de productos independientes de la mesa).
+- Siguiente: F6 POS. El POS todavía no se implementa por decisión del usuario.
+
+---
+
 ## 1. Resumen ejecutivo
 
-El proyecto tiene un diseño sólido y un esquema de datos avanzado, pero todavía no tiene backend, consultas, pruebas ni cliente Dart. El objetivo de este plan es convertir ese diseño en un MVP operativo sin construir las funciones futuras antes de validar el camino que cobra.
+El proyecto tiene diseño, esquema de datos y backend F0-F5 implementados con ventas de productos independientes de la mesa. El objetivo de este plan es completar el MVP con el POS sin construir funciones futuras antes de validar el camino que cobra.
 
 Estrategia:
 
 1. Ordenar el trabajo en 8 fases pequeñas.
 2. Cada fase empieza con un SPEC aprobado.
 3. Cada fase termina con una demostración verificable.
-4. El MVP se valida con un solo flujo completo: login, sucursal, turno de caja, sesión, consumo, cobro y cierre.
+4. El MVP se valida con un flujo completo: login, sucursal, turno de caja, sesión, cuenta de tiempo, venta de productos, cobro y cierre.
 5. Las funciones F2 a F7 del DBML quedan como esquema futuro, sin endpoints ni pantallas hasta que el MVP esté estable.
 
 Resultado esperado del MVP:
 
-- Un cajero puede abrir turno, abrir una sesión, pausarla, cambiarla de mesa, finalizarla, agregar consumos, cobrar y cerrar turno.
+- Un cajero puede abrir turno, abrir una sesión, pausarla, cambiarla de mesa, finalizarla, cobrar la cuenta de tiempo, vender productos aparte y cerrar turno.
 - Un administrador puede crear tarifas, mesas, productos y usuarios.
 - El cobro por tiempo es proporcional a los minutos jugados, con dos decimales.
 - Cada operación crítica queda asociada a una sucursal y a un usuario.
@@ -50,8 +85,8 @@ Resultado esperado del MVP:
 |---|---|---|
 | `docs/architecture.md` | Visión completa, módulos, API, seguridad, persistencia, NFR, multi-sucursal y evolución | Vigente como visión |
 | `docs/estructure.md` | Estructura de código, capas, convenciones y orden sugerido | Vigente para el MVP |
-| `docs/billiards_modelo.dbml` | Modelo de datos en español, 38 tablas, enums y reglas | Vigente como modelo |
-| `contracts/openapi.yaml` | Contrato HTTP con 16 rutas del MVP | Parcial, faltan endpoints administrativos |
+| `docs/billiards_modelo.dbml` | Modelo de datos en español, 39 tablas, enums y reglas | Vigente como modelo |
+| `contracts/openapi.yaml` | Contrato HTTP del MVP | Actualizado con ventas de productos |
 | `docs/decisiones/ADR-001` | Dinero decimal, cobro por hora, dos modalidades | Aprobado |
 | `docs/decisiones/ADR-002` | DBML en español, SQL en inglés, actualizar ambos | Aprobado |
 | `docs/decisiones/ADR-003` | Alcance del MVP y funciones futuras | Aprobado |
@@ -66,7 +101,7 @@ POS Flutter  ->  API Client Dart  ->  Backend Go  ->  PostgreSQL
                                       +-- Identity & Access
                                       +-- Organization
                                       +-- Billiards Operations
-                                      +-- Sales & Consumptions
+                                      +-- Sales & Products
                                       +-- Cash & Payments
                                       +-- Audit
 ```
@@ -83,22 +118,21 @@ Reglas que el plan debe respetar:
 
 ### 2.3. Modelo de datos
 
-El esquema actual tiene 38 tablas de negocio y migraciones goose hasta la versión 9.
+El esquema actual tiene 39 tablas de negocio y migraciones goose hasta la versión 15.
 
 Tablas del MVP:
 
 - Acceso: `branches`, `business_settings`, `roles`, `permissions`, `role_permissions`, `users`, `user_branches`, `refresh_tokens`, `audit_logs`.
 - Operación: `rates`, `tables`, `sessions`, `session_pauses`, `table_changes`.
-- Ventas: `product_categories`, `products`, `consumptions`.
+- Ventas: `product_categories`, `products`, `sales`, `sale_items`.
 - Caja: `cash_shifts`, `accounts`, `cash_movements`, `payments`.
 - Futuro: clientes, reservas, inventario, compras, proveedores, gastos, prepago, créditos, promociones y torneos.
 
 Estado actual de la base:
 
-- `make db-reset` aplica las 9 migraciones y carga el seed.
+- `make db-reset` aplica las 15 migraciones y carga el seed.
 - El seed crea roles, sucursal, configuración, 13 permisos, usuario `admin`, tarifa de 15.00 y Mesa 1.
-- No hay índices explícitos en las migraciones.
-- No hay restricciones únicas parciales para doble sesión o doble turno. Esa protección debe resolverse en la aplicación o en una decisión posterior.
+- Hay índices únicos parciales para sesión activa por mesa, turno abierto por sucursal e idempotencia de pagos y ventas.
 - Las columnas `branch_id` existen en el flujo principal, pero las FKs compuestas por sucursal se retiraron junto con los índices.
 
 ### 2.4. Dependencias entre módulos
@@ -119,7 +153,7 @@ Sesiones y pricing
         |
         +--------------+
         v              v
-Consumos          Cuenta de la sesión
+Ventas productos   Cuenta de la sesión
         |              |
         +------+-------+
                v
@@ -136,9 +170,9 @@ Dependencias duras:
 
 - `sessions` necesita `tables`, `rates`, `users` y `branches`.
 - `accounts` necesita `sessions`.
-- `consumptions` necesita `sessions` y `products`.
-- `payments` necesita `accounts` y `cash_shifts`.
-- `cash_movements` necesita `cash_shifts` y, cuando corresponde, `accounts`.
+- `sales` necesita `products`, `branches`, `users` y, para cobrar, `cash_shifts`. No necesita `sessions` ni `accounts`.
+- `payments` necesita una cuenta o una venta, además de `cash_shifts`.
+- `cash_movements` necesita `cash_shifts` y, cuando corresponde, `accounts` o `sales`.
 - `audit_logs` necesita el usuario y la sucursal del contexto.
 - El POS necesita todos los endpoints del MVP y el cliente Dart generado.
 
@@ -146,15 +180,15 @@ Dependencias duras:
 
 | Área | Existe | Falta |
 |---|---|---|
-| Base de datos | 9 migraciones, 38 tablas, seed idempotente | Revisar constraints y columnas cuando cambie el alcance |
-| Contrato | 16 rutas OpenAPI | Rutas de tarifas, sucursales, usuarios, categorías, refresh y reportes |
-| Backend | `go.mod` y `main.go` vacío | Todo el código de dominio, aplicación, infraestructura y presentación |
-| Consultas | `sqlc.yaml` | Archivos `db/queries/*.sql` y código generado |
-| Pruebas | Ninguna | Unitarias, integración, handlers y e2e |
+| Base de datos | 15 migraciones, 39 tablas, seed idempotente | Mantener sincronizada con el backend |
+| Contrato | 32 rutas OpenAPI | Sincronizar cliente Dart |
+| Backend | F0-F5 implementados con ventas de productos y caja | F6 POS y endurecimiento |
+| Consultas | `sqlc` para auth/catálogo y pgx directo para sesiones, ventas y caja | Completar consultas sqlc si se migra el resto |
+| Pruebas | Unitarias de dominio y aplicación, handlers base y CI | Integración de ventas/caja y e2e |
 | Cliente Dart | Ninguno | `packages/api_client` y `scripts/gen-client.sh` |
-| POS | Demo por defecto de Flutter | Login, mesas, sesiones, consumos, cobro y caja |
+| POS | Demo por defecto de Flutter | Login, mesas, sesiones, venta de productos, cobro y caja |
 | Infra | Compose con PostgreSQL | Servicio de API, Dockerfile, CI, backups y despliegue |
-| Documentación | Arquitectura, estructura, DBML y 3 ADR | SPECs por módulo y ADR de decisiones pendientes |
+| Documentación | Arquitectura, estructura, DBML, specs y ADR-001 a ADR-012 | Documentación de release y operación |
 
 ### 2.6. Riesgos técnicos y de negocio
 
@@ -191,6 +225,7 @@ Dependencias duras:
 | D-12 | Plataforma del POS | Fase 6 | Definir Linux, Android o web antes de construir las pantallas |
 | D-13 | Zona horaria y moneda por sucursal | Fases 2 y 5 | Guardar zona horaria en configuración; BOB para el MVP |
 | D-14 | Inmutabilidad de auditoría | Fase 7 | Permisos de solo inserción y protección contra update/delete |
+| D-15 | Relación entre productos y mesa | Fase 4 | Ventas independientes; la cuenta solo cobra tiempo (ADR-012) |
 
 ### 2.8. Estado del repositorio
 
@@ -274,16 +309,16 @@ Los IDs son etiquetas de trazabilidad, no requisitos nuevos.
 | SPEC-PRICING-03 | Regla de tiempo fijo, salida anticipada y exceso | DBML 282 | 3 | Pendiente D-04 |
 | SPEC-PRICING-04 | Descuentos por porcentaje o monto fijo | DBML 450-466 | 3, futuro | Pendiente D-05 |
 | SPEC-PRICING-05 | Promociones por día y tarifa | DBML 566-580 | Futuro | Futuro |
-| SPEC-SALES-01 | Agregar y quitar consumos a una sesión activa | `docs/architecture.md:176-195`, DBML 335-344 | 4 | Existente |
-| SPEC-SALES-02 | Descontar stock y registrar movimiento | `docs/architecture.md:237-255`, DBML 379-391 | 4 | Existente, mínimo |
-| SPEC-SALES-03 | Cuenta = tiempo + consumos - descuento | DBML 412-430 | 4 | Existente, sin descuento en MVP |
-| SPEC-SALES-04 | Pagos parciales y combinados | `docs/architecture.md:203-207`, DBML 432-442 | 5 | Existente |
+| SPEC-SALES-01 | Venta de productos independiente de la mesa | `docs/architecture.md:176-195`, DBML 346-374 | 4 | Completado |
+| SPEC-SALES-02 | Descontar stock y registrar movimiento por venta | `docs/architecture.md:237-255`, DBML 405-420 | 4 | Completado |
+| SPEC-SALES-03 | Cuenta = tiempo - descuento; productos aparte | DBML 441-458 | 4 | Completado |
+| SPEC-SALES-04 | Snapshot de nombre y precio por línea | DBML 364-374 | 4 | Completado |
 | SPEC-CASH-01 | Apertura y cierre de turno de caja | `docs/architecture.md:215-233`, DBML 397-410 | 5 | Existente |
 | SPEC-CASH-02 | Un solo turno abierto por sucursal | DBML 409, `docs/architecture.md:774` | 5 | Existente, control en app |
 | SPEC-CASH-03 | Métodos de pago efectivo, QR y transferencia | `docs/architecture.md:203-207`, DBML 432-442 | 5 | Existente |
 | SPEC-CASH-04 | Movimientos de caja: ingreso, retiro, gasto, devolución | DBML 472-485, `docs/architecture.md:225-232` | 5 | Existente |
 | SPEC-CASH-05 | Efectivo esperado contra efectivo contado | `docs/architecture.md:229-232`, DBML 484 | 5 | Existente |
-| SPEC-CASH-06 | Reporte de cierre por método y concepto | `docs/architecture.md:406-428`, 215-233 | 5, 7 | Parcial, detalle D-10 |
+| SPEC-CASH-06 | Reporte de cierre por método y concepto | `docs/architecture.md:406-428`, 215-233 | 5, 7 | Completado |
 | SPEC-CASH-07 | Cada pago pertenece al turno en que se cobra | DBML 432-442, `docs/architecture.md:213` | 5 | Existente |
 | SPEC-POS-01 | El cajero opera mesas, sesiones, ventas, pagos y caja | `docs/architecture.md:498-518` | 6 | Existente |
 | SPEC-POS-02 | El POS usa el cliente Dart generado | `docs/architecture.md:539-550`, `docs/estructure.md:365-378` | 6 | Existente |
@@ -372,7 +407,7 @@ No incluye: lógica de negocio, endpoints de usuarios, mesas, sesiones o caja.
 - `make api-run` arranca el servidor.
 - `GET /health` responde 200 con estado de la base.
 - `make api-test` ejecuta al menos el smoke test.
-- `make db-reset` deja la base en goose versión 9 y con el seed cargado.
+- `make db-reset` deja la base en la última versión de goose y con el seed cargado.
 - CI falla si build, lint, tests o migraciones fallan.
 - Los ADR de D-01, D-02, D-04 y D-07 están aprobados.
 
@@ -411,7 +446,7 @@ Permitir que un usuario inicie sesión, reciba un token, elija una sucursal y op
 - Registro de auditoría de login, logout y acciones administrativas.
 - CRUD mínimo de usuarios y asignación de sucursales, solo para administrador.
 
-No incluye: tarifas, mesas, sesiones, consumos, caja ni POS.
+No incluye: tarifas, mesas, sesiones, ventas de productos, caja ni POS.
 
 #### 3. Requisitos relacionados (IDs de SPEC)
 
@@ -515,7 +550,7 @@ Permitir que el administrador configure la operación básica: tarifas, mesas, c
 - Asignación de tarifa de la misma sucursal.
 - Snapshot de precio en la venta, no en el catálogo.
 
-No incluye: sesiones, consumos, caja ni inventario completo.
+No incluye: sesiones, ventas de productos, caja ni inventario completo.
 
 #### 3. Requisitos relacionados (IDs de SPEC)
 
@@ -616,7 +651,7 @@ Permitir que el cajero abra, pause, reanude, cambie de mesa y finalice una sesi�
 - Bloquear doble sesión por mesa a nivel de aplicación.
 - Registrar eventos de auditoría.
 
-No incluye: consumos, pagos, cierre de caja ni descuentos.
+No incluye: ventas de productos, pagos, cierre de caja ni descuentos.
 
 #### 3. Requisitos relacionados (IDs de SPEC)
 
@@ -698,91 +733,100 @@ No incluye: consumos, pagos, cierre de caja ni descuentos.
 
 ---
 
-### Fase 4: Consumos y cuenta
+### Fase 4: Ventas de productos y cuenta
 
 #### 1. Objetivo
 
-Permitir agregar y quitar consumos de una sesión activa, actualizar la cuenta y registrar el movimiento de stock.
+Permitir vender productos de forma independiente de la mesa, descontar stock y mantener la cuenta de una sesión limitada al tiempo de juego.
 
 #### 2. Alcance y funcionalidades
 
-- Agregar consumo con producto, cantidad y precio snapshot.
-- Quitar o ajustar un consumo mientras la sesión está activa.
-- Descontar stock mediante un movimiento de inventario.
-- Calcular `consumptions_amount` y `total_amount` de la cuenta.
-- Rechazar consumos en sesiones finalizadas o anuladas.
+- Registrar una venta con una o varias líneas de producto.
+- Guardar snapshot de nombre, precio y cantidad por línea.
+- Descontar stock mediante un movimiento de inventario por línea.
+- Calcular `total_amount` de la venta como suma de subtotales.
+- Cobrar la venta mediante pagos ligados al turno.
+- Anular una venta completa y devolver el stock.
+- Mantener la cuenta de sesión como `time_amount - discount_amount`.
+- Rechazar ventas sin líneas, productos inactivos o stock insuficiente.
 - Registrar auditoría.
 
-No incluye: compras, proveedores, inventario completo ni ajustes manuales de stock.
+No incluye: compras, proveedores, inventario completo, ajustes manuales de stock, asociar productos a sesiones ni sumar productos a la cuenta de una mesa.
 
 #### 3. Requisitos relacionados (IDs de SPEC)
 
-- SPEC-SALES-01, SPEC-SALES-02, SPEC-SALES-03.
+- SPEC-SALES-01 a SPEC-SALES-07.
 - SPEC-CAT-03, SPEC-CAT-04.
-- SPEC-NFR-02, SPEC-NFR-03.
+- SPEC-NFR-02, SPEC-NFR-03, SPEC-NFR-04.
 
 #### 4. Tareas concretas y orden de ejecución
 
-1. F4-T1: aprobar SPEC-SALES.
-2. F4-T2: crear entidad `Consumption` y reglas de cantidad y sesión activa.
-3. F4-T3: crear el puerto de inventario y el movimiento de stock mínimo.
-4. F4-T4: implementar el caso de uso `AddConsumption` dentro de una transacción.
-5. F4-T5: implementar `RemoveConsumption` y la reversión del stock.
-6. F4-T6: actualizar la cuenta con el total de consumos.
-7. F4-T7: escribir consultas sqlc y repositorios.
-8. F4-T8: implementar handlers y actualizar OpenAPI.
+1. F4-T1: aprobar SPEC-SALES actualizado.
+2. F4-T2: crear entidad `Sale` y `SaleItem` con reglas de cantidad y snapshot.
+3. F4-T3: crear el puerto de inventario y el movimiento de stock por línea.
+4. F4-T4: implementar `CreateSale` dentro de una transacción.
+5. F4-T5: implementar `VoidSale` y la reversión del stock.
+6. F4-T6: dejar `Account` en tiempo - descuento, sin productos.
+7. F4-T7: escribir consultas sqlc y repositorios de ventas.
+8. F4-T8: implementar handlers `/sales` y actualizar OpenAPI.
 9. F4-T9: agregar pruebas de concurrencia de stock.
-10. F4-T10: verificar que la sesión finalizada rechaza consumos.
+10. F4-T10: verificar que una venta no modifica ninguna cuenta de mesa.
 
 #### 5. Dependencias con otras fases
 
-- Depende de Fase 3.
-- Bloquea Fase 5 y Fase 6.
+- Depende de Fase 2 (productos y stock).
+- Habilita Fase 5 (pagos de ventas) y Fase 6 (POS).
+- Puede ejecutarse en paralelo con Fase 3 porque la venta ya no depende de sesiones.
 
 #### 6. Archivos o módulos afectados
 
-- `apps/api/internal/domain/consumptions/`
+- `apps/api/internal/domain/sales/`
 - `apps/api/internal/domain/inventory/`
-- `apps/api/internal/application/consumptions/`
-- `apps/api/internal/infrastructure/postgres/consumptions/`
+- `apps/api/internal/application/sales/`
+- `apps/api/internal/infrastructure/postgres/sales/`
 - `apps/api/internal/infrastructure/postgres/inventory/`
-- `apps/api/internal/presentation/http/consumptions/`
-- `apps/api/db/queries/consumptions.sql`
+- `apps/api/internal/presentation/http/sales/`
+- `apps/api/db/queries/sales.sql`
 - `apps/api/db/queries/inventory.sql`
 - `contracts/openapi.yaml`
 
 #### 7. Pruebas necesarias
 
-- Unitarias: cantidad positiva, producto activo, sesión activa.
-- Aplicación: agregar, quitar y recalcular total.
+- Unitarias: venta sin líneas, cantidad positiva, producto activo, stock y snapshot.
+- Aplicación: crear venta, calcular total y anular.
 - Integración: stock antes y después, movimiento de inventario, transacción completa.
-- Concurrencia: dos consumos simultáneos no dejan stock negativo sin control.
+- Concurrencia: dos ventas simultáneas no dejan stock negativo sin control.
 - Handlers: 201, 200, 400, 403, 404, 409.
-- Regresión: el precio del producto cambia y el consumo mantiene el snapshot.
+- Regresión: el precio del producto cambia y la línea mantiene el snapshot.
+- Regresión: finalizar una sesión no incorpora ventas de productos a la cuenta.
 
 #### 8. Criterios de aceptación
 
-- Agregar 2 bebidas de 2.50 suma 5.00 a la cuenta.
-- El stock baja en 2 y queda un movimiento de inventario.
-- Quitar el consumo revierte el total y el stock.
-- No se puede consumir en una sesión finalizada.
-- El precio del consumo es el precio al momento de la venta.
-- La cuenta se actualiza en la misma transacción.
+- Vender 2 bebidas de 3.00 crea una venta de 6.00.
+- El stock baja en 2 y queda un movimiento de inventario por línea.
+- Anular la venta devuelve el stock.
+- La cuenta de la mesa no cambia por la venta.
+- Una sesión de 30 minutos a 15 Bs/h genera 7.50 aunque se vendan productos aparte.
+- No se vende un producto inactivo ni sin stock suficiente.
+- El precio de la línea es el precio al momento de la venta.
+- La venta y su pago se confirman en la misma transacción cuando corresponde.
 
 #### 9. Definición de terminado (Definition of Done)
 
-- SPEC-SALES aprobado.
+- SPEC-SALES actualizado y aprobado.
 - Dominio, aplicación, infraestructura y presentación implementados.
 - Pruebas en verde.
 - OpenAPI actualizado.
 - Auditoría registrada.
-- DBML y SQL sincronizados si hubo cambio.
+- DBML y SQL sincronizados.
+- Cuenta de sesión sin referencias a productos.
 
 #### 10. Riesgos y consideraciones
 
 - Riesgo de stock negativo por concurrencia. Mitigación: bloqueo o actualización atómica y pruebas.
 - Riesgo de productos retirados. Mitigación: D-06 y baja lógica.
-- Riesgo de que el ledger de inventario se desincronice. Mitigación: una transacción y un movimiento por consumo.
+- Riesgo de que el ledger de inventario se desincronice. Mitigación: una transacción y un movimiento por línea.
+- Riesgo de mezclar venta con cuenta. Mitigación: ADR-012 y pruebas de regresión.
 
 ---
 
@@ -790,7 +834,7 @@ No incluye: compras, proveedores, inventario completo ni ajustes manuales de sto
 
 #### 1. Objetivo
 
-Permitir abrir un turno, cobrar una cuenta con uno o varios pagos y cerrar el turno con efectivo esperado contra efectivo contado.
+Permitir abrir un turno, cobrar cuentas de mesa y ventas de productos con uno o varios pagos, y cerrar el turno con efectivo esperado contra efectivo contado.
 
 #### 2. Alcance y funcionalidades
 
@@ -799,6 +843,7 @@ Permitir abrir un turno, cobrar una cuenta con uno o varios pagos y cerrar el tu
 - Registrar pagos en efectivo, QR o transferencia.
 - Pagos parciales y combinados.
 - Vincular cada pago al turno en que se cobra.
+- Aplicar cada pago exactamente a una cuenta o a una venta.
 - Registrar movimientos de caja.
 - Calcular efectivo esperado.
 - Cerrar turno con efectivo contado y diferencia.
@@ -809,8 +854,8 @@ No incluye: gastos, compras, prepago, créditos, promociones ni reportes histór
 
 #### 3. Requisitos relacionados (IDs de SPEC)
 
-- SPEC-CASH-01 a SPEC-CASH-07.
-- SPEC-SALES-04.
+- SPEC-CASH-01 a SPEC-CASH-08.
+- SPEC-SALES-07.
 - SPEC-NFR-02, SPEC-NFR-03, SPEC-NFR-04.
 
 #### 4. Tareas concretas y orden de ejecución
@@ -818,7 +863,7 @@ No incluye: gastos, compras, prepago, créditos, promociones ni reportes histór
 1. F5-T1: aprobar SPEC-CASH y resolver D-09 y D-10.
 2. F5-T2: crear entidades `CashShift`, `Payment`, `CashMovement` y reglas de estado.
 3. F5-T3: implementar apertura de turno con bloqueo por sucursal.
-4. F5-T4: implementar registro de pago con validación de total y saldo.
+4. F5-T4: implementar registro de pago con validación de total, saldo y sujeto (cuenta o venta).
 5. F5-T5: implementar idempotencia de pagos.
 6. F5-T6: implementar movimientos de caja y cálculo de efectivo esperado.
 7. F5-T7: implementar cierre de turno y reporte por método y concepto.
@@ -851,14 +896,15 @@ No incluye: gastos, compras, prepago, créditos, promociones ni reportes histór
 - Concurrencia: dos aperturas simultáneas, solo una gana.
 - Idempotencia: mismo request repetido no duplica pago.
 - Handlers: 200, 201, 400, 403, 404, 409.
-- E2E de backend: sesión, consumo, cuenta, pago y cierre.
+- E2E de backend: sesión, cuenta de tiempo, venta de productos, pago y cierre.
 
 #### 8. Criterios de aceptación
 
 - El cajero abre un turno con 50.00 de fondo.
 - No se puede abrir un segundo turno en la misma sucursal.
 - Un pago en efectivo se registra en el turno actual.
-- Un pago parcial deja la cuenta pendiente; el pago final la marca pagada.
+- Un pago parcial deja la cuenta o venta pendiente; el pago final la marca pagada.
+- Un pago con cuenta y venta a la vez devuelve 400.
 - Dos pagos simultáneos no exceden el total.
 - El cierre calcula esperado, contado y diferencia.
 - El reporte muestra totales por método y por concepto.
@@ -897,8 +943,8 @@ Permitir que el cajero complete el flujo del MVP desde la app Flutter.
 - Mapa de mesas con estado.
 - Abrir, pausar, reanudar, cambiar y finalizar sesión.
 - Cronómetro visual.
-- Agregar y quitar consumos.
-- Cobrar con uno o varios métodos.
+- Registrar ventas de productos independientes.
+- Cobrar cuentas y ventas con uno o varios métodos.
 - Abrir y cerrar turno.
 - Manejo de errores y estados vacíos.
 - Guards por rol.
@@ -920,7 +966,7 @@ No incluye: clientes, reservas, inventario completo, reportes avanzados, offline
 4. F6-T4: implementar login y selección de sucursal.
 5. F6-T5: implementar mapa de mesas y estado en tiempo real o refresco.
 6. F6-T6: implementar pantalla de sesión con cronómetro y acciones.
-7. F6-T7: implementar consumos y cuenta.
+7. F6-T7: implementar ventas de productos y cuenta de tiempo.
 8. F6-T8: implementar cobro y cierre de turno.
 9. F6-T9: implementar guards, mensajes de error y estados de carga.
 10. F6-T10: pruebas de widgets e integración del turno completo.
@@ -946,7 +992,7 @@ No incluye: clientes, reservas, inventario completo, reportes avanzados, offline
 
 #### 7. Pruebas necesarias
 
-- Widget tests de login, mesas, sesión, consumos, cobro y cierre.
+- Widget tests de login, mesas, sesión, venta de productos, cobro y cierre.
 - Pruebas de estado con repositorios falsos.
 - Pruebas de mapeo de modelos del cliente.
 - Integration test del turno completo.
@@ -958,7 +1004,7 @@ No incluye: clientes, reservas, inventario completo, reportes avanzados, offline
 - El cajero inicia sesión y elige sucursal.
 - El cajero ve las mesas y sus estados.
 - El cajero abre una sesión y ve el cronómetro.
-- El cajero agrega un consumo y el total se actualiza.
+- El cajero vende un producto y la venta no altera la cuenta de la mesa.
 - El cajero finaliza y cobra.
 - El cajero cierra el turno y ve el resumen.
 - Un usuario sin permiso no ve acciones administrativas.
@@ -1085,12 +1131,12 @@ No incluye: nuevas funciones de negocio.
 F0 Fundaciones
   +-> F1 Identidad y sucursales
         +-> F2 Catálogo
-        |     +-> F3 Sesiones y pricing
-        |           +-> F4 Consumos y cuenta
-        |           +-> F5 Caja, pagos y cierre
-        |                 +-> F6 POS mínimo
-        |                       +-> F7 Endurecimiento y release
-        +-> (F5 también depende de F3 y F4)
+              +-> F3 Sesiones y cuenta de tiempo
+              +-> F4 Ventas de productos (puede ir en paralelo con F3)
+                    F3 + F4
+                       +-> F5 Caja, pagos y cierre
+                             +-> F6 POS mínimo
+                                   +-> F7 Endurecimiento y release
 ```
 
 Orden de ejecución:
@@ -1106,7 +1152,7 @@ Orden de ejecución:
 
 Reglas de avance:
 
-- No se empieza una fase sin cerrar la anterior.
+- No se empieza una fase sin cerrar la anterior, salvo que el plan indique que puede ejecutarse en paralelo.
 - No se empieza una tarea de código sin SPEC aprobado.
 - Si una decisión pendiente bloquea la fase, se resuelve antes de la primera tarea de código.
 - Si aparece un requisito nuevo, se abre un SPEC y se detiene la implementación.
@@ -1171,7 +1217,7 @@ Regla: no se implementa ninguna de estas fases sin un SPEC aprobado y sin valida
 
 El MVP se considera terminado cuando:
 
-- El flujo completo funciona: login, sucursal, abrir turno, abrir sesión, consumo, finalizar, cobrar y cerrar turno.
+- El flujo completo funciona: login, sucursal, abrir turno, abrir sesión, cuenta de tiempo, venta de productos, cobrar y cerrar turno.
 - El cobro por tiempo coincide con ADR-001 en todos los casos probados.
 - No se puede abrir dos veces la misma mesa ni dos turnos en la misma sucursal.
 - Los pagos quedan ligados al turno y la caja cierra con esperado, contado y diferencia.
@@ -1217,11 +1263,11 @@ Día 5:
 
 ## Apéndice A: Lo que ya existe y no se debe reconstruir
 
-- Las 9 migraciones goose y el esquema de 38 tablas.
+- Las 15 migraciones goose y el esquema de 39 tablas.
 - Los seeds de roles y bootstrap.
 - Los ADR 001 a 003.
 - La estructura de documentación y el DBML.
-- El contrato OpenAPI base con 16 rutas.
+- El contrato OpenAPI vigente con ventas de productos.
 - El `Makefile`, el compose de PostgreSQL y el entorno Nix.
 - La app Flutter por defecto, que se reemplaza de forma incremental.
 

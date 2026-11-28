@@ -13,9 +13,10 @@ ON CONFLICT (branch_id) DO NOTHING;
 INSERT INTO permissions (code, description)
 VALUES
     ('tables.operate', 'Operar mesas y sesiones'),
+    ('tables.manage', 'Administrar mesas'),
     ('sessions.start', 'Iniciar sesiones'),
     ('sessions.finish', 'Finalizar sesiones'),
-    ('sales.create', 'Registrar consumos y cobros'),
+    ('sales.create', 'Registrar ventas de productos y cobros'),
     ('sales.discount', 'Aplicar descuentos'),
     ('cash.manage', 'Abrir y operar caja'),
     ('cash.close', 'Cerrar caja'),
@@ -39,6 +40,7 @@ SELECT r.id, p.id
 FROM roles r
 JOIN permissions p ON p.code IN (
     'tables.operate',
+    'tables.manage',
     'sessions.start',
     'sessions.finish',
     'sales.create',
@@ -61,7 +63,8 @@ JOIN permissions p ON p.code IN (
     'sessions.start',
     'sessions.finish',
     'sales.create',
-    'cash.manage'
+    'cash.manage',
+    'cash.close'
 )
 WHERE r.name = 'cashier'
 ON CONFLICT DO NOTHING;

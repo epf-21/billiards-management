@@ -1,19 +1,18 @@
 # Billiards Management
 
-Sistema de gestión para un salón de billar: controla **mesas, tiempo de juego, consumos y caja**, y cobra sin errores. Reemplaza el cuaderno o la hoja de cálculo con una vista clara del salón y un historial confiable de cada cobro.
-
+App local/offline para operar un salón de billar: controla **mesas, tiempo de juego, ventas de productos y caja** sin internet. Reemplaza el cuaderno o la hoja de cálculo con SQLite local y un historial confiable de cada cobro.
 
 ## Arquitectura
 
-Monorepo con **Clean Architecture** en ambos lados, sobre **PostgreSQL**.
+El MVP vigente es una app **Flutter local-first** sobre **SQLite + Drift**. El backend Go/PostgreSQL queda congelado como legado.
 
 | Componente | Tecnología | Ruta |
 |---|---|---|
-| Backend | Go + pgx + sqlc | `apps/api` |
-| Punto de venta | Flutter / Dart | `apps/pos` |
-| Contrato de la API | OpenAPI | `contracts/openapi.yaml` |
-| Cliente Dart generado | OpenAPI Generator | `packages/api_client` (pendiente) |
-| Infraestructura | Docker, PostgreSQL, backups | `infra/` |
+| Punto de venta | Flutter + Drift + SQLite | `apps/pos` |
+| Base local | SQLite | `billiards.sqlite` |
+| Modelo cliente | DBML | `docs/billiards_modelo-client.dbml` |
+| MVP y fases | Markdown | `docs/mvp.md`, `docs/specs-local/` |
+| Backend legado | Go + PostgreSQL | `apps/api`, `contracts/` |
 
 La regla de dependencia apunta siempre hacia adentro: **dominio ← aplicación ← infraestructura/presentación**.
 
@@ -36,44 +35,40 @@ La estructura objetivo completa (módulos, capas, paquetes) está descrita en [`
 
 - [Nix](https://nixos.org/) con flakes habilitados y `direnv` (opcional, pero recomendado).
 - Flutter SDK para `apps/pos`.
-- Docker para PostgreSQL en desarrollo.
+- No se requiere internet, Docker, PostgreSQL ni backend para operar la app.
 
 ## Puesta en marcha
 
 ```bash
-# Activa el entorno de desarrollo (Go, gopls, golangci-lint, delve)
+# Activa el entorno de desarrollo
 direnv allow        # o: nix develop
 
-# Ver todos los comandos disponibles
-make help
+# Dependencias y generación de Drift
+cd apps/pos
+flutter pub get
+flutter pub run build_runner build
 
-# Levantar la base de datos
-make db-up
+# Verificar
+flutter analyze
+flutter test
 
-# Aplicar migraciones y datos iniciales
-make migrate-up
-make seed
-
-# Ejecutar el backend
-make api-run
-
-# Ejecutar la app
-make pos-run
+# Ejecutar en Linux
+flutter run -d linux
 ```
 
 ## Roles
 
-- **Administrador**: configuración general, usuarios, tarifas, productos y reportes.
-- **Encargado**: supervisión de la operación y del personal de la sucursal.
-- **Cajero**: operación de mesas, consumos y cobros.
+- **Administrador**: usuarios, catálogo y configuración local.
+- **Cajero**: mesas, ventas de productos, cobros y caja.
 
 ## Documentación
 
-- [`docs/architecture.md`](docs/architecture.md): visión completa del sistema.
-- [`docs/estructure.md`](docs/estructure.md): estructura de código, capas y convenciones.
-- [`docs/decisiones/`](docs/decisiones/): decisiones de arquitectura y cobro.
-- [`contracts/openapi.yaml`](contracts/openapi.yaml): contrato de la API.
+- [`docs/mvp.md`](docs/mvp.md): alcance, tecnologías y fases del MVP local.
+- [`docs/specs-local/`](docs/specs-local/): SPECs aprobados y fases.
+- [`docs/billiards_modelo-client.dbml`](docs/billiards_modelo-client.dbml): modelo SQLite local.
+- [`docs/architecture.md`](docs/architecture.md) y [`docs/estructure.md`](docs/estructure.md): legado/arquitectura de referencia.
+- [`docs/pos-ui.html`](docs/pos-ui.html): referencia visual del POS.
 
 ## Estado del proyecto
 
-Fase inicial: la arquitectura y el alcance están definidos; el backend y la app se encuentran en proceso de implementación.
+F0 implementado: app Flutter, tema modular, Drift con 16 tablas, fuentes locales, shell, tests y CI. Linux verificado; APK release generado sin INTERNET. Windows queda pendiente de build. Siguiente fase: F1.

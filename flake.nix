@@ -20,6 +20,7 @@
 
           # Flutter
           flutter
+          sqlite
 
           # Docker
           docker
@@ -31,7 +32,10 @@
           sqlc
         ];
 
-        shellHook = ''echo "Entorno de desarrollo activo"'';
+        shellHook = ''
+          export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath [ pkgs.sqlite ]}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          echo "Entorno de desarrollo activo"
+        '';
       };
     };
 }

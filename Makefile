@@ -72,11 +72,11 @@ sqlc: ## Regenera el código de acceso a datos con sqlc
 # ----------------------------------------------------------------------------
 .PHONY: api-run
 api-run: ## Ejecuta el backend
-	cd $(API_DIR) && go run .
+	cd $(API_DIR) && go run ./cmd/server
 
 .PHONY: api-build
 api-build: ## Compila el backend
-	cd $(API_DIR) && go build -o bin/server .
+	cd $(API_DIR) && go build -o bin/server ./cmd/server
 
 .PHONY: api-test
 api-test: ## Ejecuta las pruebas del backend

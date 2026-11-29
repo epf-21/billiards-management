@@ -4,9 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pos/app.dart';
 import 'package:pos/infrastructure/database/app_database.dart';
 import 'package:pos/infrastructure/database/database_providers.dart';
+import 'package:pos/presentation/auth/providers/auth_providers.dart';
 
 void main() {
-  testWidgets('shell shows the salon design', (tester) async {
+  testWidgets('app starts on the local login', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -20,6 +21,9 @@ void main() {
             ref.onDispose(() => database.close());
             return database;
           }),
+          appBootstrapProvider.overrideWith((ref) async {
+            await ref.watch(databaseProvider.future);
+          }),
         ],
         child: const App(),
       ),
@@ -27,8 +31,8 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('MESAS'), findsOneWidget);
-    expect(find.text('Salón'), findsOneWidget);
-    expect(find.text('Mostrador'), findsOneWidget);
+    expect(find.text('INICIAR SESIÓN'), findsOneWidget);
+    expect(find.text('Usuario local'), findsOneWidget);
+    expect(find.text('Contraseña'), findsOneWidget);
   });
 }

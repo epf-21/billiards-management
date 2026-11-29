@@ -32,7 +32,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('INICIAR SESIÓN'), findsOneWidget);
-    expect(find.text('Usuario local'), findsOneWidget);
+    expect(find.text('Usuario'), findsOneWidget);
     expect(find.text('Contraseña'), findsOneWidget);
   });
 }

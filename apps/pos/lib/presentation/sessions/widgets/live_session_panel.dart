@@ -40,29 +40,45 @@ class LiveSessionPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(
-          top: BorderSide(color: AppColors.brass, width: 6),
-          left: BorderSide(color: AppColors.lineStrong),
-          right: BorderSide(color: AppColors.lineStrong),
-          bottom: BorderSide(color: AppColors.lineStrong),
-        ),
+        borderRadius: AppRadius.mdAll,
         boxShadow: [
           BoxShadow(color: AppColors.line, offset: Offset(8, 8), blurRadius: 0),
         ],
       ),
-      child: detail == null
-          ? _EmptyTablePanel(table: table, rate: rate, onStart: onStart)
-          : _ActiveSessionPanel(
-              table: table,
-              rate: rate,
-              detail: detail!,
-              quote: quote ?? Pricing.quote(detail!, DateTime.now().toUtc()),
-              onPause: onPause,
-              onResume: onResume,
-              onChangeTable: onChangeTable,
-              onFinish: onFinish,
-            ),
+      child: ClipRRect(
+        borderRadius: AppRadius.mdAll,
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            border: Border.all(color: AppColors.lineStrong),
+          ),
+          child: Column(
+            children: [
+              Container(height: 6, color: AppColors.brass),
+              Expanded(
+                child: detail == null
+                    ? _EmptyTablePanel(
+                        table: table,
+                        rate: rate,
+                        onStart: onStart,
+                      )
+                    : _ActiveSessionPanel(
+                        table: table,
+                        rate: rate,
+                        detail: detail!,
+                        quote:
+                            quote ??
+                            Pricing.quote(detail!, DateTime.now().toUtc()),
+                        onPause: onPause,
+                        onResume: onResume,
+                        onChangeTable: onChangeTable,
+                        onFinish: onFinish,
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -108,26 +124,27 @@ class _EmptyTablePanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppColors.brassSoft,
-              border: const Border(
-                left: BorderSide(color: AppColors.brass, width: 2),
+          if (maintenance) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.brassSoft,
+                border: const Border(
+                  left: BorderSide(color: AppColors.brass, width: 2),
+                ),
+                borderRadius: AppRadius.xsAll,
               ),
-              borderRadius: AppRadius.xsAll,
-            ),
-            child: Text(
-              maintenance
-                  ? 'Revisa la incidencia antes de habilitar la mesa.'
-                  : 'La tarifa se cobra por minuto jugado. Las pausas no se cobran. Los productos se venden aparte en Mostrador.',
-              style: AppTypography.textTheme.bodySmall?.copyWith(
-                color: AppColors.inkSoft,
+              child: Text(
+                'Revisa la incidencia antes de habilitar la mesa.',
+                style: AppTypography.textTheme.bodySmall?.copyWith(
+                  color: AppColors.inkSoft,
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
+            const SizedBox(height: AppSpacing.lg),
+          ] else
+            const SizedBox(height: AppSpacing.xl),
           AppButton(
             label: maintenance ? 'Mesa no disponible' : 'Abrir ${table.nombre}',
             onPressed: maintenance ? null : onStart,

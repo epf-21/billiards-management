@@ -212,16 +212,20 @@ class _SalonPageState extends ConsumerState<SalonPage> {
                 ),
               );
             }
-            return Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: content),
-                  const SizedBox(width: AppSpacing.xl),
-                  SizedBox(width: 404, height: 720, child: panel),
-                ],
-              ),
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: content),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    0,
+                    AppSpacing.xl,
+                    AppSpacing.xl,
+                    AppSpacing.xl,
+                  ),
+                  child: SizedBox(width: 404, height: 720, child: panel),
+                ),
+              ],
             );
           },
         );

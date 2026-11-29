@@ -71,4 +71,4 @@ flutter run -d linux
 
 ## Estado del proyecto
 
-F0 implementado: app Flutter, tema modular, Drift con 16 tablas, fuentes locales, shell, tests y CI. Linux verificado; APK release generado sin INTERNET. Windows queda pendiente de build. Siguiente fase: F1.
+F0 implementado: app Flutter, tema modular, Drift con 16 tablas, fuentes locales, shell, tests y CI. F1 implementado: login local, usuarios/roles y catálogo. F2 implementado: salón, sesiones, pausas, cambios de mesa, pricing, descuentos y finalización. F3 implementado: ventas de mostrador, stock, inventario, cobro y anulación. F4 completo: turno de caja, pagos parciales/combinados, devoluciones, movimientos y cierre. Linux verificado; APK release generado sin INTERNET. Windows queda pendiente de build. Siguiente fase: F5, reportes.

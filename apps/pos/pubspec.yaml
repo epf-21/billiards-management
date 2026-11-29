@@ -44,6 +44,7 @@ dependencies:
   timezone: ^0.11.2
   logger: ^2.8.0
   sqlite3: ^2.4.0
+  cryptography: ^2.9.0
 
 dev_dependencies:
   flutter_test:

@@ -4,13 +4,24 @@ App Flutter local-first para operar un salón de billar sin internet, sin backen
 
 ## Estado
 
-Fase 0: fundaciones.
+Fases 0, 1, 2, 3 y 4.
 
 - Flutter + Drift + SQLite.
 - 16 tablas locales.
 - Tema modular y fuentes empaquetadas.
-- Shell de navegación y diagnóstico de base.
+- Shell de navegación.
+- Login local, usuarios y roles.
+- Catálogo de tarifas, mesas, categorías y productos.
+- Salón con sesiones, pausas, cambios de mesa y cuenta de tiempo.
+- Pricing por minuto, tramos y descuentos de cuenta.
+- Turno de caja, pagos parciales, movimientos y cierre.
+- Cobro de cuentas y ventas con efectivo, QR y transferencia.
+- Mostrador con carrito, stock, inventario y anulación.
 - Tests y CI Flutter.
+
+Credenciales iniciales de desarrollo: `admin` / `admin123`.
+
+La caja debe abrirse antes de iniciar una sesión de mesa.
 
 ## Comandos
 

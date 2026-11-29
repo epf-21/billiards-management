@@ -1,0 +1,695 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos/core/errors/app_error.dart';
+import 'package:pos/core/money/money.dart';
+import 'package:pos/core/theme/app_colors.dart';
+import 'package:pos/core/theme/app_radius.dart';
+import 'package:pos/core/theme/app_spacing.dart';
+import 'package:pos/core/theme/app_typography.dart';
+import 'package:pos/domain/catalog/entities/producto.dart';
+import 'package:pos/domain/sales/entities/linea_venta.dart';
+import 'package:pos/domain/sales/entities/venta.dart';
+import 'package:pos/domain/sales/rules/sale_rules.dart';
+import 'package:pos/infrastructure/database/database_providers.dart';
+import 'package:pos/presentation/auth/providers/auth_providers.dart';
+import 'package:pos/presentation/cash/providers/cash_providers.dart';
+import 'package:pos/presentation/cash/widgets/payment_dialog.dart';
+import 'package:pos/presentation/catalog/providers/catalog_providers.dart';
+import 'package:pos/presentation/sales/providers/sale_providers.dart';
+import 'package:pos/presentation/shared/widgets/app_button.dart';
+import 'package:pos/presentation/shared/widgets/app_card.dart';
+import 'package:pos/presentation/shared/widgets/app_empty_state.dart';
+import 'package:pos/presentation/shared/widgets/app_page_header.dart';
+
+class CounterPage extends ConsumerStatefulWidget {
+  const CounterPage({super.key});
+
+  @override
+  ConsumerState<CounterPage> createState() => _CounterPageState();
+}
+
+class _CounterPageState extends ConsumerState<CounterPage> {
+  final _search = TextEditingController();
+  final Map<int, int> _cart = {};
+  int? _categoryId;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final productsAsync = ref.watch(productsProvider);
+    final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
+    final recent = ref.watch(recentSalesProvider).valueOrNull ?? const [];
+    final shift = ref.watch(currentShiftProvider).valueOrNull;
+
+    return productsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => AppEmptyState(
+        title: 'No se pudieron cargar los productos',
+        message: error.toString(),
+        icon: Icons.inventory_2_outlined,
+      ),
+      data: (products) {
+        final active = products.where((product) => product.activo).toList();
+        final visible = active
+            .where((product) {
+              final category =
+                  _categoryId == null || product.categoriaId == _categoryId;
+              final query = _search.text.trim().toLowerCase();
+              return category &&
+                  (query.isEmpty ||
+                      product.nombre.toLowerCase().contains(query));
+            })
+            .toList(growable: false);
+        final byId = {for (final product in active) product.id: product};
+        final cartLines = _cart.entries
+            .where((entry) => byId.containsKey(entry.key))
+            .map((entry) => (product: byId[entry.key]!, quantity: entry.value))
+            .toList(growable: false);
+        final total = SaleRules.total(
+          cartLines.map(
+            (line) => SaleRules.subtotal(
+              quantity: line.quantity,
+              unitPrice: line.product.precio,
+            ),
+          ),
+        );
+
+        final content = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppPageHeader(
+              title: 'Mostrador',
+              subtitle: shift == null
+                  ? 'Abre un turno de caja para cobrar.'
+                  : 'Venta directa de productos, sin mesa.',
+              trailing: _SearchField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                _CategoryChip(
+                  label: 'Todos',
+                  selected: _categoryId == null,
+                  onTap: () => setState(() => _categoryId = null),
+                ),
+                for (final category in categories)
+                  _CategoryChip(
+                    label: category.nombre,
+                    selected: _categoryId == category.id,
+                    onTap: () => setState(() => _categoryId = category.id),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            if (visible.isEmpty)
+              const SizedBox(
+                height: 320,
+                child: AppEmptyState(
+                  title: 'Sin productos',
+                  message: 'Crea productos en Productos para venderlos aquí.',
+                  icon: Icons.inventory_2_outlined,
+                ),
+              )
+            else
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth > 760
+                      ? 4
+                      : constraints.maxWidth > 520
+                      ? 3
+                      : 2;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: visible.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      mainAxisExtent: 142,
+                      crossAxisSpacing: AppSpacing.md,
+                      mainAxisSpacing: AppSpacing.md,
+                    ),
+                    itemBuilder: (context, index) {
+                      final product = visible[index];
+                      final quantity = _cart[product.id] ?? 0;
+                      return _ProductCard(
+                        product: product,
+                        quantity: quantity,
+                        onAdd: () => _add(product),
+                      );
+                    },
+                  );
+                },
+              ),
+            if (recent.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xl),
+              Text(
+                'ÚLTIMAS VENTAS',
+                style: AppTypography.textTheme.labelSmall?.copyWith(
+                  color: AppColors.muted,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppCard(
+                child: Column(
+                  children: [
+                    for (final sale in recent.take(6))
+                      _RecentSaleRow(
+                        sale: sale,
+                        onCancel: sale.estado.name == 'anulada'
+                            ? null
+                            : () => _cancel(sale),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+
+        final cart = _CartPanel(
+          lines: cartLines,
+          total: total,
+          saving: _saving,
+          onAdd: _add,
+          onRemove: _remove,
+          onClear: () => setState(_cart.clear),
+          onCheckout: cartLines.isEmpty || shift == null
+              ? null
+              : () => _checkout(cartLines, total),
+        );
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 1120) {
+                return Column(
+                  children: [
+                    content,
+                    const SizedBox(height: AppSpacing.xl),
+                    cart,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: content),
+                  const SizedBox(width: AppSpacing.xl),
+                  SizedBox(width: 380, child: cart),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  void _add(Producto product) {
+    final current = _cart[product.id] ?? 0;
+    if (!product.esServicio && current >= product.stock) {
+      _message('No hay más stock de ${product.nombre}.', error: true);
+      return;
+    }
+    setState(() => _cart[product.id] = current + 1);
+  }
+
+  void _remove(Producto product) {
+    final current = _cart[product.id] ?? 0;
+    if (current <= 1) {
+      setState(() => _cart.remove(product.id));
+    } else {
+      setState(() => _cart[product.id] = current - 1);
+    }
+  }
+
+  Future<void> _checkout(
+    List<({Producto product, int quantity})> lines,
+    int total,
+  ) async {
+    final user = ref.read(authControllerProvider);
+    if (user == null) return;
+    setState(() => _saving = true);
+    try {
+      final sale = await ref.read(crearVentaProvider)(
+        userId: user.id,
+        lines: [
+          for (final line in lines)
+            LineaVenta(productoId: line.product.id, cantidad: line.quantity),
+        ],
+        at: ref.read(clockProvider).now(),
+      );
+      _cart.clear();
+      _refresh();
+      if (!mounted) return;
+      final payment = await PaymentDialog.show(
+        context,
+        cuentaId: null,
+        ventaId: sale.id,
+        totalCents: sale.montoTotal,
+        paidCents: 0,
+        subjectLabel: 'Venta #${sale.id} · Mostrador',
+      );
+      if (!mounted) return;
+      if (payment != null) {
+        _refresh();
+        _refreshCash();
+        _message('Venta cobrada.');
+      } else {
+        _message('Venta generada. Queda pendiente en Caja.');
+      }
+    } catch (error) {
+      _message(_errorMessage(error), error: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _cancel(Venta sale) async {
+    final reason = await _askReason(sale);
+    if (reason == null || !mounted) return;
+    final user = ref.read(authControllerProvider);
+    if (user == null) return;
+    try {
+      await ref.read(anularVentaProvider)(
+        saleId: sale.id,
+        userId: user.id,
+        reason: reason,
+        at: ref.read(clockProvider).now(),
+      );
+      _refresh();
+      _refreshCash();
+      _message('Venta anulada y stock repuesto.');
+    } catch (error) {
+      _message(_errorMessage(error), error: true);
+    }
+  }
+
+  Future<String?> _askReason(Venta sale) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Anular venta #${sale.id}'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Motivo'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text),
+            child: const Text('Anular'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (result == null || result.trim().isEmpty) return null;
+    return result.trim();
+  }
+
+  void _refresh() {
+    ref.invalidate(recentSalesProvider);
+    ref.invalidate(pendingSalesProvider);
+    ref.invalidate(productsProvider);
+  }
+
+  void _refreshCash() {
+    ref.invalidate(pendingAccountsProvider);
+    ref.invalidate(cashSummaryProvider);
+    ref.invalidate(cashPaymentsProvider);
+    ref.invalidate(cashMovementsProvider);
+  }
+
+  void _message(String message, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: error ? AppColors.red : AppColors.felt800,
+      ),
+    );
+  }
+
+  String _errorMessage(Object error) {
+    return error is AppError
+        ? error.message
+        : 'No se pudo completar la operación.';
+  }
+}
+
+class _SearchField extends StatelessWidget {
+  const _SearchField({required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 250,
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        decoration: const InputDecoration(
+          hintText: 'Buscar producto...',
+          prefixIcon: Icon(Icons.search, size: 18),
+          isDense: true,
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      selectedColor: AppColors.felt800,
+      labelStyle: AppTypography.textTheme.labelSmall?.copyWith(
+        color: selected ? AppColors.parchment : AppColors.inkSoft,
+      ),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.xsAll),
+    );
+  }
+}
+
+class _ProductCard extends StatelessWidget {
+  const _ProductCard({
+    required this.product,
+    required this.quantity,
+    required this.onAdd,
+  });
+
+  final Producto product;
+  final int quantity;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final stockLabel = product.esServicio
+        ? 'Servicio'
+        : '${product.stock} disponibles';
+    return InkWell(
+      onTap: onAdd,
+      borderRadius: AppRadius.smAll,
+      child: AppCard(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    product.nombre,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (quantity > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.brass,
+                      borderRadius: AppRadius.xsAll,
+                    ),
+                    child: Text(
+                      '$quantity',
+                      style: AppTypography.textTheme.labelSmall?.copyWith(
+                        color: AppColors.felt950,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              Money(product.precio).formatted,
+              style: AppTypography.textTheme.headlineMedium?.copyWith(
+                color: AppColors.felt800,
+                fontFamily: AppTypography.fontMono,
+              ),
+            ),
+            Text(
+              stockLabel,
+              style: AppTypography.textTheme.bodySmall?.copyWith(
+                color: product.stock <= 0 && !product.esServicio
+                    ? AppColors.red
+                    : AppColors.muted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CartPanel extends StatelessWidget {
+  const _CartPanel({
+    required this.lines,
+    required this.total,
+    required this.saving,
+    required this.onAdd,
+    required this.onRemove,
+    required this.onClear,
+    required this.onCheckout,
+  });
+
+  final List<({Producto product, int quantity})> lines;
+  final int total;
+  final bool saving;
+  final ValueChanged<Producto> onAdd;
+  final ValueChanged<Producto> onRemove;
+  final VoidCallback onClear;
+  final VoidCallback? onCheckout;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'COMANDA',
+                  style: AppTypography.textTheme.labelSmall?.copyWith(
+                    color: AppColors.muted,
+                  ),
+                ),
+              ),
+              if (lines.isNotEmpty)
+                TextButton(onPressed: onClear, child: const Text('Limpiar')),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          if (lines.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
+              child: Text(
+                'Agrega productos para comenzar una venta.',
+                style: AppTypography.textTheme.bodySmall?.copyWith(
+                  color: AppColors.muted,
+                ),
+              ),
+            )
+          else
+            for (final line in lines) ...[
+              _CartLine(
+                line: line,
+                onAdd: () => onAdd(line.product),
+                onRemove: () => onRemove(line.product),
+              ),
+              const Divider(color: AppColors.line),
+            ],
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'TOTAL',
+                  style: AppTypography.textTheme.labelSmall?.copyWith(
+                    color: AppColors.muted,
+                  ),
+                ),
+              ),
+              Text(
+                Money(total).formatted,
+                style: AppTypography.textTheme.headlineLarge?.copyWith(
+                  color: AppColors.ink,
+                  fontFamily: AppTypography.fontMono,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          SizedBox(
+            width: double.infinity,
+            child: AppButton(
+              label: saving ? 'Procesando...' : 'Cobrar venta',
+              icon: Icons.point_of_sale,
+              onPressed: saving ? null : onCheckout,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'La venta no se asocia a ninguna mesa.',
+            style: AppTypography.textTheme.bodySmall?.copyWith(
+              color: AppColors.muted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CartLine extends StatelessWidget {
+  const _CartLine({
+    required this.line,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final ({Producto product, int quantity}) line;
+  final VoidCallback onAdd;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  line.product.nombre,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.textTheme.bodyMedium?.copyWith(
+                    color: AppColors.ink,
+                  ),
+                ),
+                Text(
+                  Money(
+                    SaleRules.subtotal(
+                      quantity: line.quantity,
+                      unitPrice: line.product.precio,
+                    ),
+                  ).formatted,
+                  style: AppTypography.textTheme.bodySmall?.copyWith(
+                    color: AppColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: onRemove,
+            icon: const Icon(Icons.remove_circle_outline, size: 18),
+          ),
+          Text(
+            '${line.quantity}',
+            style: AppTypography.textTheme.bodyMedium?.copyWith(
+              color: AppColors.ink,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          IconButton(
+            onPressed: onAdd,
+            icon: const Icon(Icons.add_circle_outline, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecentSaleRow extends StatelessWidget {
+  const _RecentSaleRow({required this.sale, required this.onCancel});
+
+  final Venta sale;
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Venta #${sale.id} · ${sale.items.fold<int>(0, (sum, item) => sum + item.cantidad)} items',
+              style: AppTypography.textTheme.bodySmall?.copyWith(
+                color: AppColors.inkSoft,
+              ),
+            ),
+          ),
+          Text(
+            Money(sale.montoTotal).formatted,
+            style: AppTypography.textTheme.bodyMedium?.copyWith(
+              color: AppColors.ink,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Text(
+            sale.estado.name.toUpperCase(),
+            style: AppTypography.textTheme.labelSmall?.copyWith(
+              color: sale.estado.name == 'anulada'
+                  ? AppColors.red
+                  : AppColors.muted,
+            ),
+          ),
+          if (onCancel != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            TextButton(onPressed: onCancel, child: const Text('Anular')),
+          ],
+        ],
+      ),
+    );
+  }
+}

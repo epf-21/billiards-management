@@ -130,8 +130,9 @@ presentation/cash/providers/cash_providers.dart
 
 ## Dependencias
 
-- F0-F3.
-- `SPEC-LOCAL-PRICING` y `SPEC-LOCAL-SALES`.
+- F0-F2.
+- `SPEC-LOCAL-PRICING`.
+- Los pagos y devoluciones de ventas se integran al completar F3.
 
 ## Decisiones abiertas
 

@@ -1,5 +1,7 @@
 # SPEC-LOCAL-CAT: Tarifas, mesas, categorías y productos
 
+**Estado:** implementado.
+
 ## Contexto
 
 El catálogo es local y pertenece a la única instalación. No hay sucursales. El administrador configura tarifas, mesas, categorías y productos; el cajero solo los consulta para operar.
@@ -132,11 +134,11 @@ presentation/catalog/providers/catalog_providers.dart
 - F0.
 - `SPEC-LOCAL-IAM` para roles y guards.
 
-## Decisiones abiertas
+## Decisiones resueltas
 
-- Nombre y precio inicial de la tarifa seed.
-- Cantidad inicial de mesas.
-- Si el stock negativo se bloquea también a nivel dominio para servicios.
+- No se seedea catálogo: el administrador crea tarifas, mesas, categorías y productos.
+- El stock negativo se bloquea en dominio para todos los productos inventariables.
+- Un producto de servicio no valida stock.
 
 ## Definition of Done
 

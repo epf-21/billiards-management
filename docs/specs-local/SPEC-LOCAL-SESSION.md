@@ -63,9 +63,9 @@ application/sessions/usecases/recuperar_sesiones.dart
 infrastructure/sessions/drift/session_dao.dart
 infrastructure/sessions/repositories/session_repository_impl.dart
 
-presentation/sessions/pages/table_floor_page.dart
-presentation/sessions/widgets/table_card.dart
-presentation/sessions/widgets/session_panel.dart
+presentation/salon/pages/salon_page.dart
+presentation/salon/widgets/salon_table_card.dart
+presentation/sessions/widgets/live_session_panel.dart
 presentation/sessions/providers/session_providers.dart
 ```
 

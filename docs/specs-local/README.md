@@ -9,12 +9,12 @@ Regla principal: **no se implementa una fase sin su SPEC aprobado**. Cada SPEC d
 | Fase | SPEC | Alcance | Estado |
 |---|---|---|---|
 | F0 | `SPEC-LOCAL-000.md` | Fundaciones, Flutter, tema, Drift y base v1 | Completado · Windows pendiente de build |
-| F1 | `SPEC-LOCAL-IAM.md` | Usuarios locales, login y roles | Aprobado |
-| F1 | `SPEC-LOCAL-CAT.md` | Tarifas, mesas, categorías y productos | Aprobado |
-| F2 | `SPEC-LOCAL-SESSION.md` | Sesiones, pausas y cambios de mesa | Aprobado |
-| F2 | `SPEC-LOCAL-PRICING.md` | Tiempo, tramos y descuentos de cuenta | Aprobado |
-| F3 | `SPEC-LOCAL-SALES.md` | Ventas de productos, stock y anulación | Aprobado |
-| F4 | `SPEC-LOCAL-CASH.md` | Turnos, pagos, movimientos y cierre | Aprobado |
+| F1 | `SPEC-LOCAL-IAM.md` | Usuarios locales, login y roles | Completado |
+| F1 | `SPEC-LOCAL-CAT.md` | Tarifas, mesas, categorías y productos | Completado |
+| F2 | `SPEC-LOCAL-SESSION.md` | Sesiones, pausas y cambios de mesa | Completado |
+| F2 | `SPEC-LOCAL-PRICING.md` | Tiempo, tramos y descuentos de cuenta | Completado |
+| F3 | `SPEC-LOCAL-SALES.md` | Ventas de productos, stock y anulación | Completado |
+| F4 | `SPEC-LOCAL-CASH.md` | Turnos, pagos, movimientos y cierre | Completado |
 | F5 | `SPEC-LOCAL-REPORTS.md` | Resumen diario, tickets y PDF | Aprobado |
 | F6 | `SPEC-LOCAL-POS.md` | UI, navegación, responsive y atajos | Aprobado |
 | F7 | `SPEC-LOCAL-RELEASE.md` | Pruebas, backup, builds y release | Aprobado |

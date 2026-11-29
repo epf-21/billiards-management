@@ -127,11 +127,11 @@ presentation/sales/providers/sale_providers.dart
 - F0, F1.
 - `SPEC-LOCAL-CASH` para cobrar y anular.
 
-## Decisiones abiertas
+## Decisiones cerradas
 
-- Si se permite venta pendiente sin pago inmediato.
-- Si se permite vender con stock negativo por configuración.
-- Si se imprime ticket en F3 o se difiere a F5.
+- La venta puede quedar pendiente y cobrarse después desde Mostrador o Caja.
+- No se permite stock negativo.
+- La impresión de ticket se difiere a F5.
 
 ## Definition of Done
 

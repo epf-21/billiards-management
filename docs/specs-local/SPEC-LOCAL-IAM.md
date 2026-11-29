@@ -1,5 +1,7 @@
 # SPEC-LOCAL-IAM: Usuarios locales, login y roles
 
+**Estado:** implementado.
+
 ## Contexto
 
 La app funciona en un solo dispositivo y no tiene backend. La autenticación es local: usuario, contraseña/PIN y rol. No hay tokens, refresh, JWT ni recuperación por correo.
@@ -129,11 +131,11 @@ presentation/auth/widgets/login_form.dart
 - F0.
 - `SPEC-LOCAL-CAT` para las pantallas administrativas posteriores.
 
-## Decisiones abiertas
+## Decisiones resueltas
 
-- Credenciales iniciales exactas del administrador.
-- Longitud mínima de contraseña/PIN.
-- Si se exigirá cambio de contraseña en el primer login.
+- Credenciales iniciales: `admin` / `admin123`. Deben cambiarse en producción.
+- Longitud mínima de contraseña: 6 caracteres.
+- No se exige cambio de contraseña en el primer login para el MVP.
 
 ## Definition of Done
 

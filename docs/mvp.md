@@ -400,6 +400,8 @@ Entregables:
 
 SPECs: `SPEC-LOCAL-SESSION`, `SPEC-LOCAL-PRICING`.
 
+Nota: F4 agrega el turno de caja y el gate que impide abrir sesiones sin turno abierto.
+
 Criterios de aceptación:
 
 - 30 minutos a 15 Bs/hora generan 7.50 Bs.
@@ -591,6 +593,10 @@ El MVP se considera listo cuando:
 ## 15. Próximo paso
 
 1. F0 implementado: Flutter, Drift, base v1 de 16 tablas, tema modular, router, Riverpod, fuentes locales, tests y CI.
-2. Linux verificado y APK release generado sin permiso INTERNET.
-3. Verificar build Windows en un equipo Windows o CI.
-4. Avanzar con F1: `SPEC-LOCAL-IAM` y `SPEC-LOCAL-CAT`.
+2. F1 implementado: login local, usuarios/roles, catálogo de tarifas, mesas, categorías y productos.
+3. Credenciales iniciales de desarrollo: `admin` / `admin123`.
+4. Verificar build Windows en un equipo Windows o CI.
+5. F2 implementado: sesiones, pausas, cambios de mesa, pricing y finalización con cuenta pendiente.
+6. F3 implementado: ventas de mostrador, stock, inventario, cobro y anulación.
+7. F4 completo: turno, pagos de cuentas y ventas, movimientos, devoluciones y cierre.
+8. Avanzar con F5: `SPEC-LOCAL-REPORTS`.

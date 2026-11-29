@@ -19,6 +19,8 @@ F0 Fundaciones
 
 F3 puede ejecutarse en paralelo con F2 después de F1, porque las ventas no dependen de sesiones. La UI integrada se consolida en F6.
 
+F4 se implementó después de F2 para habilitar turno, cobros y cierre. F3 integra las ventas de mostrador y usa esos pagos.
+
 ---
 
 ## F0 · Fundaciones offline

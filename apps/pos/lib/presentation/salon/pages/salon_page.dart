@@ -121,7 +121,6 @@ class _SalonPageState extends ConsumerState<SalonPage> {
                     setState(() => _query = value.trim().toLowerCase()),
                 filter: _filter,
                 onFilter: (value) => setState(() => _filter = value),
-                onRefresh: _refresh,
               ),
               const SizedBox(height: AppSpacing.lg),
               Expanded(
@@ -158,8 +157,12 @@ class _SalonPageState extends ConsumerState<SalonPage> {
                                 return SalonTableCard(
                                   table: view,
                                   selected: table.id == selectedId,
-                                  onTap: () =>
-                                      setState(() => _selectedId = table.id),
+                                  onTap: () {
+                                    setState(() => _selectedId = table.id);
+                                    if (narrow) {
+                                      _openTableSheet(table, ratesById);
+                                    }
+                                  },
                                 );
                               },
                             );
@@ -199,10 +202,15 @@ class _SalonPageState extends ConsumerState<SalonPage> {
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 1120;
             if (!wide) {
+              if (narrow) {
+                return SingleChildScrollView(
+                  child: SizedBox(height: 700, child: content),
+                );
+              }
               return SingleChildScrollView(
                 child: Column(
                   children: [
-                    SizedBox(height: narrow ? 760 : 650, child: content),
+                    SizedBox(height: 650, child: content),
                     Padding(
                       padding: EdgeInsets.fromLTRB(
                         pagePadding,
@@ -234,6 +242,25 @@ class _SalonPageState extends ConsumerState<SalonPage> {
           },
         );
       },
+    );
+  }
+
+  void _openTableSheet(Mesa table, Map<int, Tarifa> ratesById) {
+    final user = ref.read(authControllerProvider);
+    if (user == null) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _MobileTableSheet(
+        tableId: table.id,
+        onStart: (selected, rate) => _startSession(selected, rate, user.id),
+        onPause: _pause,
+        onResume: _resume,
+        onChangeTable: _changeTable,
+        onFinish: (detail, quote) => _finishSession(detail, quote, user.id),
+      ),
     );
   }
 
@@ -469,20 +496,107 @@ class _SalonPageState extends ConsumerState<SalonPage> {
   }
 }
 
+class _MobileTableSheet extends ConsumerWidget {
+  const _MobileTableSheet({
+    required this.tableId,
+    required this.onStart,
+    required this.onPause,
+    required this.onResume,
+    required this.onChangeTable,
+    required this.onFinish,
+  });
+
+  final int tableId;
+  final Future<void> Function(Mesa table, Tarifa? rate) onStart;
+  final Future<void> Function(int? sessionId) onPause;
+  final Future<void> Function(int? sessionId) onResume;
+  final Future<void> Function(
+    Mesa table,
+    List<Mesa> tables,
+    Map<int, Tarifa> rates,
+  )
+  onChangeTable;
+  final Future<void> Function(SesionDetalle detail, SessionQuote quote)
+  onFinish;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tables = ref.watch(tablesProvider).valueOrNull ?? const <Mesa>[];
+    final sessions =
+        ref.watch(openSessionsProvider).valueOrNull ?? const <SesionDetalle>[];
+    final rates = ref.watch(ratesProvider).valueOrNull ?? const <Tarifa>[];
+    final table = tables.where((item) => item.id == tableId).firstOrNull;
+    if (table == null) {
+      return const SizedBox.shrink();
+    }
+    final detail = sessions
+        .where((item) => item.sesion.mesaId == tableId)
+        .firstOrNull;
+    final rate = rates.where((item) => item.id == table.tarifaId).firstOrNull;
+    final quote = detail == null
+        ? null
+        : Pricing.quote(detail, DateTime.now().toUtc());
+    final ratesById = {for (final rate in rates) rate.id: rate};
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.sm,
+          AppSpacing.lg,
+          AppSpacing.lg,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.parchment.withValues(alpha: .35),
+                borderRadius: AppRadius.smAll,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            LiveSessionPanel(
+              table: table,
+              rate: rate,
+              detail: detail,
+              quote: quote,
+              onStart: () => onStart(table, rate),
+              onPause: () => onPause(detail?.sesion.id),
+              onResume: () => onResume(detail?.sesion.id),
+              onChangeTable: () async {
+                await onChangeTable(table, tables, ratesById);
+                if (context.mounted) Navigator.of(context).pop();
+              },
+              onFinish: () async {
+                if (detail != null && quote != null) {
+                  await onFinish(detail, quote);
+                  if (context.mounted) Navigator.of(context).pop();
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
   const _Header({
     required this.tables,
     required this.filter,
     required this.onFilter,
     required this.onSearch,
-    required this.onRefresh,
   });
 
   final List<Mesa> tables;
   final EstadoMesa? filter;
   final ValueChanged<EstadoMesa?> onFilter;
   final ValueChanged<String> onSearch;
-  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -589,12 +703,28 @@ class _Header extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               Row(
                 children: [
-                  Expanded(child: counts),
-                  IconButton(
-                    tooltip: 'Actualizar salón',
-                    onPressed: onRefresh,
-                    icon: const Icon(Icons.refresh, size: 20),
-                    color: AppColors.muted,
+                  Expanded(
+                    child: _Meta(
+                      value: '$busy',
+                      label: busy == 1 ? 'ocupada' : 'ocupadas',
+                      compact: true,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _Meta(
+                      value: '$free',
+                      label: free == 1 ? 'libre' : 'libres',
+                      compact: true,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _Meta(
+                      value: '$reserved',
+                      label: reserved == 1 ? 'reservada' : 'reservadas',
+                      compact: true,
+                    ),
                   ),
                 ],
               ),
@@ -613,13 +743,6 @@ class _Header extends StatelessWidget {
                     ),
                   ),
                   counts,
-                  const SizedBox(width: AppSpacing.sm),
-                  IconButton(
-                    tooltip: 'Actualizar salón',
-                    onPressed: onRefresh,
-                    icon: const Icon(Icons.refresh, size: 20),
-                    color: AppColors.muted,
-                  ),
                 ],
               ),
             const SizedBox(height: AppSpacing.lg),
@@ -643,30 +766,41 @@ class _Header extends StatelessWidget {
 }
 
 class _Meta extends StatelessWidget {
-  const _Meta({required this.value, required this.label});
+  const _Meta({required this.value, required this.label, this.compact = false});
 
   final String value;
   final String label;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    final valueText = Text(
+      value,
+      style: AppTypography.textTheme.titleMedium?.copyWith(
+        color: AppColors.ink,
+        fontWeight: FontWeight.w700,
+        fontSize: 16,
+      ),
+    );
+    final labelText = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTypography.textTheme.bodyMedium?.copyWith(
+        color: AppColors.muted,
+      ),
+    );
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [valueText, labelText],
+      );
+    }
     return Row(
       children: [
-        Text(
-          value,
-          style: AppTypography.textTheme.titleMedium?.copyWith(
-            color: AppColors.ink,
-            fontWeight: FontWeight.w700,
-            fontSize: 16,
-          ),
-        ),
+        valueText,
         const SizedBox(width: AppSpacing.xs),
-        Text(
-          label,
-          style: AppTypography.textTheme.bodyMedium?.copyWith(
-            color: AppColors.muted,
-          ),
-        ),
+        labelText,
       ],
     );
   }

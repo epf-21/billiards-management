@@ -210,20 +210,49 @@ class _CounterPageState extends ConsumerState<CounterPage> {
               : () => _checkout(cartLines, total),
         );
 
-        return SingleChildScrollView(
-          padding: EdgeInsets.all(pagePadding),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 1120) {
-                return Column(
-                  children: [
-                    content,
-                    const SizedBox(height: AppSpacing.xl),
-                    cart,
-                  ],
-                );
-              }
-              return Row(
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 1120) {
+              final itemCount = cartLines.fold<int>(
+                0,
+                (sum, line) => sum + line.quantity,
+              );
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(
+                        pagePadding,
+                        pagePadding,
+                        pagePadding,
+                        112,
+                      ),
+                      child: content,
+                    ),
+                  ),
+                  Positioned(
+                    left: pagePadding,
+                    right: pagePadding,
+                    bottom: pagePadding,
+                    child: SafeArea(
+                      top: false,
+                      child: _MobileCartBar(
+                        itemCount: itemCount,
+                        totalCents: total,
+                        onOpen: () => _openCartSheet(
+                          context,
+                          byId: byId,
+                          shiftAvailable: shift != null,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
+            return SingleChildScrollView(
+              padding: EdgeInsets.all(pagePadding),
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(child: content),
@@ -233,11 +262,92 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                     child: SizedBox(width: 380, child: cart),
                   ),
                 ],
-              );
-            },
-          ),
+              ),
+            );
+          },
         );
       },
+    );
+  }
+
+  void _openCartSheet(
+    BuildContext pageContext, {
+    required Map<int, Producto> byId,
+    required bool shiftAvailable,
+  }) {
+    showModalBottomSheet<void>(
+      context: pageContext,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final lines = _cart.entries
+              .where((entry) => byId.containsKey(entry.key))
+              .map(
+                (entry) => (product: byId[entry.key]!, quantity: entry.value),
+              )
+              .toList(growable: false);
+          final total = SaleRules.total(
+            lines.map(
+              (line) => SaleRules.subtotal(
+                quantity: line.quantity,
+                unitPrice: line.product.precio,
+              ),
+            ),
+          );
+          return SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                AppSpacing.lg,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.parchment.withValues(alpha: .35),
+                      borderRadius: AppRadius.smAll,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  _CartPanel(
+                    lines: lines,
+                    total: total,
+                    saving: _saving,
+                    onAdd: (product) {
+                      _add(product);
+                      setSheetState(() {});
+                    },
+                    onRemove: (product) {
+                      _remove(product);
+                      setSheetState(() {});
+                    },
+                    onClear: () {
+                      setState(_cart.clear);
+                      setSheetState(() {});
+                    },
+                    onCheckout: lines.isEmpty || !shiftAvailable
+                        ? null
+                        : () async {
+                            await _checkout(lines, total);
+                            if (sheetContext.mounted) {
+                              Navigator.of(sheetContext).pop();
+                            }
+                          },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -376,6 +486,118 @@ class _CounterPageState extends ConsumerState<CounterPage> {
     return error is AppError
         ? error.message
         : 'No se pudo completar la operación.';
+  }
+}
+
+class _MobileCartBar extends StatelessWidget {
+  const _MobileCartBar({
+    required this.itemCount,
+    required this.totalCents,
+    required this.onOpen,
+  });
+
+  final int itemCount;
+  final int totalCents;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: AppRadius.lgAll,
+        child: Ink(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: AppRadius.lgAll,
+            border: Border.all(color: AppColors.lineStrong),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x33000000),
+                offset: Offset(0, 10),
+                blurRadius: 24,
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: AppColors.brassSoft,
+                  borderRadius: AppRadius.smAll,
+                ),
+                child: const Icon(
+                  Icons.receipt_long_outlined,
+                  size: 18,
+                  color: AppColors.brass,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'COMANDO',
+                      style: AppTypography.textTheme.labelSmall?.copyWith(
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    Text(
+                      '$itemCount ${itemCount == 1 ? 'item' : 'items'}',
+                      style: AppTypography.textTheme.bodySmall?.copyWith(
+                        color: AppColors.inkSoft,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                Money(totalCents).formatted,
+                style: AppTypography.textTheme.titleLarge?.copyWith(
+                  color: AppColors.ink,
+                  fontFamily: AppTypography.fontMono,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.sm,
+                ),
+                decoration: const BoxDecoration(
+                  color: AppColors.felt800,
+                  borderRadius: AppRadius.smAll,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Ver',
+                      style: AppTypography.textTheme.labelLarge?.copyWith(
+                        color: AppColors.parchment,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    const Icon(
+                      Icons.keyboard_arrow_up,
+                      size: 17,
+                      color: AppColors.parchment,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

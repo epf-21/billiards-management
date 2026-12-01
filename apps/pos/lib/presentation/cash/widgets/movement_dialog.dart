@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pos/core/errors/app_error.dart';
 import 'package:pos/core/money/money.dart';
-import 'package:pos/core/theme/app_colors.dart';
 import 'package:pos/core/theme/app_spacing.dart';
-import 'package:pos/core/theme/app_typography.dart';
 import 'package:pos/domain/cash/entities/movimiento_caja.dart';
 import 'package:pos/domain/cash/entities/tipo_movimiento_caja.dart';
 import 'package:pos/infrastructure/database/database_providers.dart';
@@ -66,7 +64,9 @@ class _MovementDialogState extends ConsumerState<_MovementDialog> {
     } catch (error) {
       if (mounted) {
         setState(() {
-          _error = error is AppError ? error.message : 'No se pudo registrar el movimiento.';
+          _error = error is AppError
+              ? error.message
+              : 'No se pudo registrar el movimiento.';
         });
       }
     } finally {
@@ -100,15 +100,6 @@ class _MovementDialogState extends ConsumerState<_MovementDialog> {
             hint: widget.tipo == TipoMovimientoCaja.gasto
                 ? 'Compra de insumos'
                 : 'Detalle del movimiento',
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            widget.tipo == TipoMovimientoCaja.ingreso
-                ? 'El ingreso aumenta el efectivo esperado.'
-                : 'El movimiento reduce el efectivo esperado.',
-            style: AppTypography.textTheme.bodySmall?.copyWith(
-              color: AppColors.muted,
-            ),
           ),
         ],
       ),

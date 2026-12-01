@@ -18,6 +18,7 @@ Fases 0, 1, 2, 3 y 4.
 - Cobro de cuentas y ventas con efectivo, QR y transferencia.
 - Mostrador con carrito, stock, inventario y anulación.
 - Historial de ventas y mesas por rol, con fechas y búsqueda.
+- Reportes por rol con resumen, cierre, tickets y exportación PDF local.
 - Tests y CI Flutter.
 
 Credenciales iniciales de desarrollo: `admin` / `admin123`.

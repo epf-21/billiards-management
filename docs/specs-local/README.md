@@ -16,7 +16,7 @@ Regla principal: **no se implementa una fase sin su SPEC aprobado**. Cada SPEC d
 | F3 | `SPEC-LOCAL-SALES.md` | Ventas de productos, stock y anulación | Completado |
 | F4 | `SPEC-LOCAL-CASH.md` | Turnos, pagos, movimientos y cierre | Completado |
 | F5 | `SPEC-LOCAL-HISTORY.md` | Historial de ventas y mesas por rol | Completado |
-| F5 | `SPEC-LOCAL-REPORTS.md` | Resumen diario, tickets y PDF | Aprobado |
+| F5 | `SPEC-LOCAL-REPORTS.md` | Resumen diario, tickets y PDF | Completado |
 | F6 | `SPEC-LOCAL-POS.md` | UI, navegación, responsive y atajos | Aprobado |
 | F7 | `SPEC-LOCAL-RELEASE.md` | Pruebas, backup, builds y release | Aprobado |
 

@@ -19,11 +19,10 @@ import 'package:pos/presentation/cash/providers/cash_providers.dart';
 import 'package:pos/presentation/catalog/pages/catalog_page.dart';
 import 'package:pos/presentation/history/pages/history_page.dart';
 import 'package:pos/infrastructure/database/database_providers.dart';
+import 'package:pos/presentation/reports/pages/reports_page.dart';
 import 'package:pos/presentation/sales/pages/counter_page.dart';
 import 'package:pos/presentation/salon/pages/salon_page.dart';
 import 'package:pos/presentation/sessions/providers/session_providers.dart';
-import 'package:pos/presentation/shared/widgets/app_empty_state.dart';
-import 'package:pos/presentation/shared/widgets/app_page_header.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
@@ -196,12 +195,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       2 => const CashPage(),
       3 => const HistoryPage(),
       4 => CatalogPage(isAdmin: user.esAdministrador),
-      _ => const _SectionPlaceholder(
-        title: 'Reportes',
-        icon: Icons.bar_chart_rounded,
-        emptyTitle: 'Sin datos del día',
-        emptyMessage: 'El resumen aparecerá cuando existan operaciones.',
-      ),
+      5 => const ReportsPage(),
+      _ => const SizedBox.shrink(),
     };
   }
 }
@@ -677,39 +672,4 @@ String _initials(String name) {
   if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
   return '${parts.first.substring(0, 1)}${parts.last.substring(0, 1)}'
       .toUpperCase();
-}
-
-class _SectionPlaceholder extends StatelessWidget {
-  const _SectionPlaceholder({
-    required this.title,
-    required this.icon,
-    required this.emptyTitle,
-    required this.emptyMessage,
-  });
-
-  final String title;
-  final IconData icon;
-  final String emptyTitle;
-  final String emptyMessage;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppPageHeader(title: title),
-          const SizedBox(height: AppSpacing.xl),
-          Expanded(
-            child: AppEmptyState(
-              title: emptyTitle,
-              message: emptyMessage,
-              icon: icon,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

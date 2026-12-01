@@ -102,6 +102,10 @@ void main() {
     expect(find.text('Cobrar'), findsOneWidget);
     expect(find.text('Mesa 1'), findsOneWidget);
 
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pump();
+    expect(find.text('CAJA'), findsOneWidget);
+
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

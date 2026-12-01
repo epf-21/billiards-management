@@ -150,62 +150,34 @@ class _OpenCashView extends ConsumerWidget {
               const SizedBox(height: AppSpacing.xl),
               _Metrics(summary: data),
               const SizedBox(height: AppSpacing.xl),
-              _Section(
-                title: 'Cuentas pendientes',
-                child: pending.isEmpty
-                    ? const _InlineEmpty(
-                        message: 'No hay cuentas de mesa por cobrar.',
-                      )
-                    : Column(
-                        children: [
-                          for (final cuenta in pending)
-                            _PendingAccountRow(
-                              cuenta: cuenta,
-                              onPay: () => _pay(context, ref, cuenta),
-                            ),
-                        ],
-                      ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              _Section(
-                title: 'Ventas pendientes',
-                child: pendingSales.isEmpty
-                    ? const _InlineEmpty(
-                        message: 'No hay ventas de mostrador por cobrar.',
-                      )
-                    : Column(
-                        children: [
-                          for (final sale in pendingSales)
-                            _PendingSaleRow(
-                              sale: sale,
-                              onPay: () => _paySale(context, ref, sale),
-                            ),
-                        ],
-                      ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 980;
-                  final paymentsSection = _PaymentsSection(payments: payments);
-                  final movementsSection = _MovementsSection(
+                  final wide = constraints.maxWidth >= 1000;
+                  final pendingBoard = _PendingBoard(
+                    accounts: pending,
+                    sales: pendingSales,
+                    onPayAccount: (cuenta) => _pay(context, ref, cuenta),
+                    onPaySale: (sale) => _paySale(context, ref, sale),
+                  );
+                  final activityBoard = _ActivityBoard(
+                    payments: payments,
                     movements: movements,
                   );
                   if (!wide) {
                     return Column(
                       children: [
-                        paymentsSection,
+                        pendingBoard,
                         const SizedBox(height: AppSpacing.xl),
-                        movementsSection,
+                        activityBoard,
                       ],
                     );
                   }
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: paymentsSection),
+                      Expanded(flex: 3, child: pendingBoard),
                       const SizedBox(width: AppSpacing.xl),
-                      Expanded(child: movementsSection),
+                      Expanded(flex: 2, child: activityBoard),
                     ],
                   );
                 },
@@ -302,28 +274,28 @@ class _Metrics extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 980
-            ? 4
-            : constraints.maxWidth >= 620
-            ? 2
-            : 1;
+        final compact = constraints.maxWidth < 980;
+        final columns = compact ? 2 : 4;
         final metrics = [
           _Metric(
             label: 'Fondo de apertura',
             value: Money(summary.turno.montoApertura).formatted,
+            compact: compact,
           ),
           _Metric(
             label: 'Efectivo esperado',
             value: Money(summary.efectivoEsperado).formatted,
-            accent: AppColors.brass,
+            compact: compact,
           ),
           _Metric(
             label: 'Tiempo cobrado',
             value: Money(summary.tiempoCobrado).formatted,
+            compact: compact,
           ),
           _Metric(
             label: 'Productos cobrados',
             value: Money(summary.productosCobrados).formatted,
+            compact: compact,
           ),
         ];
         return GridView.count(
@@ -332,7 +304,7 @@ class _Metrics extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: AppSpacing.md,
           crossAxisSpacing: AppSpacing.md,
-          childAspectRatio: 2.8,
+          childAspectRatio: constraints.maxWidth >= 980 ? 3.4 : 2.6,
           children: metrics,
         );
       },
@@ -341,22 +313,31 @@ class _Metrics extends StatelessWidget {
 }
 
 class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value, this.accent});
+  const _Metric({
+    required this.label,
+    required this.value,
+    required this.compact,
+  });
 
   final String label;
   final String value;
-  final Color? accent;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: compact ? AppSpacing.xs : AppSpacing.md,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
             label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: AppTypography.textTheme.labelSmall?.copyWith(
               color: AppColors.muted,
             ),
@@ -365,8 +346,9 @@ class _Metric extends StatelessWidget {
           Text(
             value,
             style: AppTypography.textTheme.headlineMedium?.copyWith(
-              color: accent ?? AppColors.ink,
+              color: AppColors.ink,
               fontFamily: AppTypography.fontMono,
+              fontSize: compact ? 18 : 26,
             ),
           ),
         ],
@@ -375,26 +357,184 @@ class _Metric extends StatelessWidget {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.child});
+class _PendingBoard extends StatelessWidget {
+  const _PendingBoard({
+    required this.accounts,
+    required this.sales,
+    required this.onPayAccount,
+    required this.onPaySale,
+  });
 
-  final String title;
-  final Widget child;
+  final List<CuentaPendiente> accounts;
+  final List<VentaPendiente> sales;
+  final ValueChanged<CuentaPendiente> onPayAccount;
+  final ValueChanged<VentaPendiente> onPaySale;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title.toUpperCase(),
-          style: AppTypography.textTheme.labelSmall?.copyWith(
-            color: AppColors.muted,
+    final count = accounts.length + sales.length;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'POR COBRAR',
+                  style: AppTypography.textTheme.bodySmall?.copyWith(
+                    color: AppColors.muted,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: .4,
+                  ),
+                ),
+              ),
+              Text(
+                '$count pendientes',
+                style: AppTypography.textTheme.bodySmall?.copyWith(
+                  color: AppColors.muted,
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: AppSpacing.md),
+          if (count == 0)
+            const _InlineEmpty(message: 'No hay cuentas ni ventas pendientes.')
+          else ...[
+            if (accounts.isNotEmpty) ...[
+              Text(
+                'CUENTAS PENDIENTES',
+                style: AppTypography.textTheme.labelSmall?.copyWith(
+                  color: AppColors.muted,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              for (final cuenta in accounts)
+                _PendingAccountRow(
+                  cuenta: cuenta,
+                  onPay: () => onPayAccount(cuenta),
+                ),
+            ],
+            if (sales.isNotEmpty) ...[
+              if (accounts.isNotEmpty) const SizedBox(height: AppSpacing.md),
+              Text(
+                'VENTAS PENDIENTES',
+                style: AppTypography.textTheme.labelSmall?.copyWith(
+                  color: AppColors.muted,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              for (final sale in sales)
+                _PendingSaleRow(sale: sale, onPay: () => onPaySale(sale)),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ActivityBoard extends StatelessWidget {
+  const _ActivityBoard({required this.payments, required this.movements});
+
+  final List<Pago> payments;
+  final List<MovimientoCaja> movements;
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                0,
+              ),
+              child: Text(
+                'ACTIVIDAD DEL TURNO',
+                style: AppTypography.textTheme.bodySmall?.copyWith(
+                  color: AppColors.muted,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: .4,
+                ),
+              ),
+            ),
+            TabBar(
+              labelColor: AppColors.ink,
+              unselectedLabelColor: AppColors.muted,
+              indicatorColor: AppColors.brass,
+              dividerColor: AppColors.line,
+              labelStyle: AppTypography.textTheme.titleMedium?.copyWith(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+              unselectedLabelStyle: AppTypography.textTheme.titleMedium
+                  ?.copyWith(fontSize: 15, fontWeight: FontWeight.w500),
+              tabs: [
+                Tab(text: 'Pagos (${payments.length})'),
+                Tab(text: 'Movimientos (${movements.length})'),
+              ],
+            ),
+            SizedBox(
+              height: 320,
+              child: TabBarView(
+                children: [
+                  _PaymentsList(payments: payments),
+                  _MovementsList(movements: movements),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: AppSpacing.md),
-        AppCard(padding: const EdgeInsets.all(AppSpacing.lg), child: child),
-      ],
+      ),
+    );
+  }
+}
+
+class _PaymentsList extends StatelessWidget {
+  const _PaymentsList({required this.payments});
+
+  final List<Pago> payments;
+
+  @override
+  Widget build(BuildContext context) {
+    if (payments.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(AppSpacing.lg),
+        child: _InlineEmpty(message: 'Todavía no hay pagos.'),
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      itemCount: payments.length,
+      itemBuilder: (_, index) => _PaymentRow(payment: payments[index]),
+    );
+  }
+}
+
+class _MovementsList extends StatelessWidget {
+  const _MovementsList({required this.movements});
+
+  final List<MovimientoCaja> movements;
+
+  @override
+  Widget build(BuildContext context) {
+    if (movements.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(AppSpacing.lg),
+        child: _InlineEmpty(message: 'Sin ingresos, retiros ni gastos.'),
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      itemCount: movements.length,
+      itemBuilder: (_, index) => _MovementRow(movement: movements[index]),
     );
   }
 }
@@ -529,26 +669,6 @@ class _PendingSaleRow extends StatelessWidget {
   }
 }
 
-class _PaymentsSection extends StatelessWidget {
-  const _PaymentsSection({required this.payments});
-
-  final List<Pago> payments;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Section(
-      title: 'Pagos del turno',
-      child: payments.isEmpty
-          ? const _InlineEmpty(message: 'Todavía no hay pagos.')
-          : Column(
-              children: [
-                for (final payment in payments) _PaymentRow(payment: payment),
-              ],
-            ),
-    );
-  }
-}
-
 class _PaymentRow extends StatelessWidget {
   const _PaymentRow({required this.payment});
 
@@ -591,27 +711,6 @@ class _PaymentRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _MovementsSection extends StatelessWidget {
-  const _MovementsSection({required this.movements});
-
-  final List<MovimientoCaja> movements;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Section(
-      title: 'Movimientos de caja',
-      child: movements.isEmpty
-          ? const _InlineEmpty(message: 'Sin ingresos, retiros ni gastos.')
-          : Column(
-              children: [
-                for (final movement in movements)
-                  _MovementRow(movement: movement),
-              ],
-            ),
     );
   }
 }

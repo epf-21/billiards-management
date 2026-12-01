@@ -1,3 +1,5 @@
+import com.android.build.gradle.LibraryExtension
+
 allprojects {
     repositories {
         google()
@@ -16,6 +18,13 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
 subprojects {
+    afterEvaluate {
+        if (project.name == "printing") {
+            extensions.findByType(LibraryExtension::class.java)?.apply {
+                compileSdk = 36
+            }
+        }
+    }
     project.evaluationDependsOn(":app")
 }
 

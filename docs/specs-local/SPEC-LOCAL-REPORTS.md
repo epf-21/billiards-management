@@ -122,12 +122,12 @@ presentation/reports/providers/report_providers.dart
 - F0-F4.
 - `pdf` y `printing`.
 
-## Decisiones abiertas
+## Decisiones cerradas
 
-- Formato de folio.
-- Tamaño de papel del ticket.
-- Si se exporta CSV además de PDF.
-- Impresora por defecto en desktop.
+- El folio usa el ID de venta/turno.
+- El resumen y cierre se generan en A4; el ticket de venta en formato rollo de 80 mm.
+- Se exporta PDF; CSV queda fuera de este alcance.
+- La impresión usa el diálogo del sistema.
 
 ## Definition of Done
 

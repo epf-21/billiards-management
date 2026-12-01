@@ -37,6 +37,7 @@ class CatalogPage extends StatelessWidget {
             const SizedBox(height: AppSpacing.lg),
             TabBar(
               isScrollable: true,
+              tabAlignment: TabAlignment.start,
               labelColor: AppColors.ink,
               unselectedLabelColor: AppColors.muted,
               indicatorColor: AppColors.brass,

@@ -600,4 +600,5 @@ El MVP se considera listo cuando:
 6. F3 implementado: ventas de mostrador, stock, inventario, cobro y anulación.
 7. F4 completo: turno, pagos de cuentas y ventas, movimientos, devoluciones y cierre.
 8. Historial operativo implementado: ventas y mesas por rol, fechas y búsqueda.
-9. Avanzar con F5: `SPEC-LOCAL-REPORTS`.
+9. F5 implementado: resumen, cierre, tickets y PDF local.
+10. Avanzar con F6: `SPEC-LOCAL-POS`.

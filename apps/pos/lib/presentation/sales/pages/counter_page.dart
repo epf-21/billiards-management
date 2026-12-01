@@ -19,6 +19,7 @@ import 'package:pos/presentation/sales/providers/sale_providers.dart';
 import 'package:pos/presentation/shared/widgets/app_button.dart';
 import 'package:pos/presentation/shared/widgets/app_card.dart';
 import 'package:pos/presentation/shared/widgets/app_empty_state.dart';
+import 'package:pos/presentation/shared/widgets/app_filter_chip.dart';
 import 'package:pos/presentation/shared/widgets/app_page_header.dart';
 
 class CounterPage extends ConsumerStatefulWidget {
@@ -94,15 +95,15 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                   spacing: AppSpacing.sm,
                   runSpacing: AppSpacing.sm,
                   children: [
-                    _CategoryChip(
+                    AppFilterChip(
                       label: 'Todos',
-                      selected: _categoryId == null,
+                      active: _categoryId == null,
                       onTap: () => setState(() => _categoryId = null),
                     ),
                     for (final category in categories)
-                      _CategoryChip(
+                      AppFilterChip(
                         label: category.nombre,
-                        selected: _categoryId == category.id,
+                        active: _categoryId == category.id,
                         onTap: () => setState(() => _categoryId = category.id),
                       ),
                   ],
@@ -173,8 +174,10 @@ class _CounterPageState extends ConsumerState<CounterPage> {
               const SizedBox(height: AppSpacing.xl),
               Text(
                 'ÚLTIMAS VENTAS',
-                style: AppTypography.textTheme.labelSmall?.copyWith(
+                style: AppTypography.textTheme.bodySmall?.copyWith(
                   color: AppColors.muted,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: .4,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -419,34 +422,6 @@ class _SearchField extends StatelessWidget {
   }
 }
 
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onTap(),
-      selectedColor: AppColors.felt800,
-      labelStyle: AppTypography.textTheme.bodyMedium?.copyWith(
-        color: selected ? AppColors.parchment : AppColors.inkSoft,
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-      ),
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.smAll),
-    );
-  }
-}
-
 class _ProductCard extends StatelessWidget {
   const _ProductCard({
     required this.product,
@@ -589,25 +564,14 @@ class _CartPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          if (lines.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xl),
-              child: Text(
-                'Agrega productos para comenzar una venta.',
-                style: AppTypography.textTheme.bodySmall?.copyWith(
-                  color: AppColors.muted,
-                ),
-              ),
-            )
-          else
-            for (final line in lines) ...[
-              _CartLine(
-                line: line,
-                onAdd: () => onAdd(line.product),
-                onRemove: () => onRemove(line.product),
-              ),
-              const Divider(color: AppColors.line),
-            ],
+          for (final line in lines) ...[
+            _CartLine(
+              line: line,
+              onAdd: () => onAdd(line.product),
+              onRemove: () => onRemove(line.product),
+            ),
+            const Divider(color: AppColors.line),
+          ],
           const SizedBox(height: AppSpacing.md),
           Row(
             children: [
@@ -635,13 +599,6 @@ class _CartPanel extends StatelessWidget {
               label: saving ? 'Procesando...' : 'Cobrar venta',
               icon: Icons.point_of_sale,
               onPressed: saving ? null : onCheckout,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'La venta no se asocia a ninguna mesa.',
-            style: AppTypography.textTheme.bodySmall?.copyWith(
-              color: AppColors.muted,
             ),
           ),
         ],
@@ -729,25 +686,26 @@ class _RecentSaleRow extends StatelessWidget {
           Expanded(
             child: Text(
               'Venta #${sale.id} · ${sale.items.fold<int>(0, (sum, item) => sum + item.cantidad)} items',
-              style: AppTypography.textTheme.bodySmall?.copyWith(
+              style: AppTypography.textTheme.bodyMedium?.copyWith(
                 color: AppColors.inkSoft,
               ),
             ),
           ),
           Text(
             Money(sale.montoTotal).formatted,
-            style: AppTypography.textTheme.bodyMedium?.copyWith(
+            style: AppTypography.textTheme.titleMedium?.copyWith(
               color: AppColors.ink,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(width: AppSpacing.md),
           Text(
             sale.estado.name.toUpperCase(),
-            style: AppTypography.textTheme.labelSmall?.copyWith(
+            style: AppTypography.textTheme.bodySmall?.copyWith(
               color: sale.estado.name == 'anulada'
                   ? AppColors.red
                   : AppColors.muted,
+              fontWeight: FontWeight.w600,
             ),
           ),
           if (onCancel != null) ...[

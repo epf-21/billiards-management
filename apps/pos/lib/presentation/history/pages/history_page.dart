@@ -15,12 +15,14 @@ import 'package:pos/domain/sales/entities/estado_venta.dart';
 import 'package:pos/domain/sessions/entities/estado_sesion.dart';
 import 'package:pos/presentation/auth/providers/auth_providers.dart';
 import 'package:pos/presentation/history/providers/history_providers.dart';
+import 'package:pos/presentation/history/widgets/date_range_dialog.dart';
 import 'package:pos/presentation/shared/widgets/app_card.dart';
 import 'package:pos/presentation/shared/widgets/app_empty_state.dart';
+import 'package:pos/presentation/shared/widgets/app_filter_chip.dart';
 import 'package:pos/presentation/shared/widgets/app_page_header.dart';
 import 'package:pos/presentation/shared/widgets/app_status_badge.dart';
 
-enum _HistorySection { sales, sessions }
+enum _HistorySection { all, sales, sessions }
 
 enum _RangePreset { today, week, month, custom }
 
@@ -34,7 +36,7 @@ class HistoryPage extends ConsumerStatefulWidget {
 class _HistoryPageState extends ConsumerState<HistoryPage> {
   final _search = TextEditingController();
   Timer? _searchTimer;
-  _HistorySection _section = _HistorySection.sales;
+  _HistorySection _section = _HistorySection.all;
   _RangePreset _preset = _RangePreset.week;
   late DateTimeRange _range = _presetRange(_RangePreset.week);
 
@@ -58,7 +60,6 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
       userId: user.esAdministrador ? null : user.id,
     );
     final history = ref.watch(historyProvider(filter));
-    final data = history.valueOrNull;
 
     return Padding(
       padding: EdgeInsets.all(pagePadding),
@@ -77,8 +78,6 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
             preset: _preset,
             range: _range,
             search: _search,
-            salesCount: data?.sales.length,
-            sessionsCount: data?.sessions.length,
             onSection: (value) => setState(() => _section = value),
             onPreset: _selectPreset,
             onCustomRange: _pickRange,
@@ -93,9 +92,16 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                 message: error.toString(),
                 icon: Icons.history,
               ),
-              data: (result) => _section == _HistorySection.sales
-                  ? _SalesList(sales: result.sales)
-                  : _SessionsList(sessions: result.sessions),
+              data: (result) => switch (_section) {
+                _HistorySection.all => _AllHistoryList(
+                  sales: result.sales,
+                  sessions: result.sessions,
+                ),
+                _HistorySection.sales => _SalesList(sales: result.sales),
+                _HistorySection.sessions => _SessionsList(
+                  sessions: result.sessions,
+                ),
+              },
             ),
           ),
         ],
@@ -123,15 +129,11 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   Future<void> _pickRange() async {
     final now = DateTime.now();
-    final picked = await showDateRangePicker(
-      context: context,
+    final picked = await DateRangeDialog.show(
+      context,
+      initialRange: _range,
       firstDate: DateTime(2024),
       lastDate: DateTime(now.year, now.month, now.day),
-      initialDateRange: _range,
-      helpText: 'Filtrar historial por fechas',
-      cancelText: 'Cancelar',
-      confirmText: 'Aplicar',
-      saveText: 'Aplicar',
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -164,8 +166,6 @@ class _Controls extends StatelessWidget {
     required this.preset,
     required this.range,
     required this.search,
-    required this.salesCount,
-    required this.sessionsCount,
     required this.onSection,
     required this.onPreset,
     required this.onCustomRange,
@@ -176,8 +176,6 @@ class _Controls extends StatelessWidget {
   final _RangePreset preset;
   final DateTimeRange range;
   final TextEditingController search;
-  final int? salesCount;
-  final int? sessionsCount;
   final ValueChanged<_HistorySection> onSection;
   final ValueChanged<_RangePreset> onPreset;
   final VoidCallback onCustomRange;
@@ -185,36 +183,50 @@ class _Controls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tabs = _SectionSwitch(
-      section: section,
-      salesCount: salesCount,
-      sessionsCount: sessionsCount,
-      onChanged: onSection,
+    final sections = Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: [
+        AppFilterChip(
+          label: 'Todos',
+          active: section == _HistorySection.all,
+          onTap: () => onSection(_HistorySection.all),
+        ),
+        AppFilterChip(
+          label: 'Ventas',
+          active: section == _HistorySection.sales,
+          onTap: () => onSection(_HistorySection.sales),
+        ),
+        AppFilterChip(
+          label: 'Mesas',
+          active: section == _HistorySection.sessions,
+          onTap: () => onSection(_HistorySection.sessions),
+        ),
+      ],
     );
     final presets = Wrap(
       spacing: AppSpacing.sm,
       runSpacing: AppSpacing.sm,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        _PresetChip(
+        AppFilterChip(
           label: 'Hoy',
           active: preset == _RangePreset.today,
           onTap: () => onPreset(_RangePreset.today),
         ),
-        _PresetChip(
+        AppFilterChip(
           label: '7 días',
           active: preset == _RangePreset.week,
           onTap: () => onPreset(_RangePreset.week),
         ),
-        _PresetChip(
+        AppFilterChip(
           label: '30 días',
           active: preset == _RangePreset.month,
           onTap: () => onPreset(_RangePreset.month),
         ),
-        _PresetChip(
+        AppFilterChip(
           label: 'Elegir fechas',
           active: preset == _RangePreset.custom,
-          icon: Icons.calendar_month_outlined,
           onTap: onCustomRange,
         ),
         if (preset == _RangePreset.custom)
@@ -265,7 +277,7 @@ class _Controls extends StatelessWidget {
         if (compact) {
           return Column(
             children: [
-              tabs,
+              Align(alignment: Alignment.centerLeft, child: sections),
               const SizedBox(height: AppSpacing.md),
               Align(alignment: Alignment.centerLeft, child: presets),
               const SizedBox(height: AppSpacing.md),
@@ -276,7 +288,7 @@ class _Controls extends StatelessWidget {
         if (constraints.maxWidth >= 1200) {
           return Row(
             children: [
-              SizedBox(width: 280, child: tabs),
+              sections,
               const SizedBox(width: AppSpacing.lg),
               Expanded(child: presets),
               const SizedBox(width: AppSpacing.lg),
@@ -288,7 +300,7 @@ class _Controls extends StatelessWidget {
           children: [
             Row(
               children: [
-                SizedBox(width: 280, child: tabs),
+                sections,
                 const SizedBox(width: AppSpacing.lg),
                 Expanded(child: presets),
               ],
@@ -305,153 +317,36 @@ class _Controls extends StatelessWidget {
   }
 }
 
-class _SectionSwitch extends StatelessWidget {
-  const _SectionSwitch({
-    required this.section,
-    required this.salesCount,
-    required this.sessionsCount,
-    required this.onChanged,
-  });
+class _AllHistoryList extends StatelessWidget {
+  const _AllHistoryList({required this.sales, required this.sessions});
 
-  final _HistorySection section;
-  final int? salesCount;
-  final int? sessionsCount;
-  final ValueChanged<_HistorySection> onChanged;
+  final List<HistorySale> sales;
+  final List<HistorySession> sessions;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.line),
-        borderRadius: AppRadius.smAll,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _SectionButton(
-              label: 'Ventas',
-              count: salesCount,
-              selected: section == _HistorySection.sales,
-              onTap: () => onChanged(_HistorySection.sales),
-            ),
-          ),
-          Expanded(
-            child: _SectionButton(
-              label: 'Mesas',
-              count: sessionsCount,
-              selected: section == _HistorySection.sessions,
-              onTap: () => onChanged(_HistorySection.sessions),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+    final entries = <({DateTime at, Widget child})>[
+      for (final sale in sales)
+        (at: sale.creadoEn, child: _SaleRow(sale: sale)),
+      for (final session in sessions)
+        (at: session.iniciadaEn, child: _SessionRow(session: session)),
+    ]..sort((a, b) => b.at.compareTo(a.at));
 
-class _SectionButton extends StatelessWidget {
-  const _SectionButton({
-    required this.label,
-    required this.count,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final int? count;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadius.xsAll,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.felt800 : Colors.transparent,
-          borderRadius: AppRadius.xsAll,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              label,
-              style: AppTypography.textTheme.labelLarge?.copyWith(
-                color: selected ? AppColors.parchment : AppColors.inkSoft,
-              ),
-            ),
-            if (count != null) ...[
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                '$count',
-                style: AppTypography.textTheme.labelSmall?.copyWith(
-                  color: selected
-                      ? AppColors.parchment.withValues(alpha: .68)
-                      : AppColors.muted,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PresetChip extends StatelessWidget {
-  const _PresetChip({
-    required this.label,
-    required this.active,
-    required this.onTap,
-    this.icon,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadius.smAll,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: active ? AppColors.felt800 : AppColors.surface,
-          border: Border.all(
-            color: active ? AppColors.felt800 : AppColors.line,
-          ),
-          borderRadius: AppRadius.smAll,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(
-                icon,
-                size: 15,
-                color: active ? AppColors.parchment : AppColors.inkSoft,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-            ],
-            Text(
-              label,
-              style: AppTypography.textTheme.bodySmall?.copyWith(
-                color: active ? AppColors.parchment : AppColors.inkSoft,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
+    if (entries.isEmpty) {
+      return const AppEmptyState(
+        title: 'Sin movimientos',
+        message: 'No hay ventas ni mesas que coincidan con el filtro.',
+        icon: Icons.history,
+      );
+    }
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: ListView.separated(
+        padding: const EdgeInsets.all(AppSpacing.sm),
+        itemCount: entries.length,
+        separatorBuilder: (_, _) =>
+            const Divider(height: 1, color: AppColors.line),
+        itemBuilder: (_, index) => entries[index].child,
       ),
     );
   }

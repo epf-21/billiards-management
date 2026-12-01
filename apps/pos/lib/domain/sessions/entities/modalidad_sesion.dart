@@ -9,10 +9,10 @@ enum ModalidadSesion {
   }
 
   String get dbValue => switch (this) {
-        ModalidadSesion.libre => 'libre',
-        ModalidadSesion.tiempoDefinido => 'tiempo_definido',
-      };
+    ModalidadSesion.libre => 'libre',
+    ModalidadSesion.tiempoDefinido => 'tiempo_definido',
+  };
 
   String get label =>
-      this == ModalidadSesion.libre ? 'Tiempo libre' : 'Tiempo definido';
+      this == ModalidadSesion.libre ? 'Tiempo libre' : 'Tiempo fijo';
 }

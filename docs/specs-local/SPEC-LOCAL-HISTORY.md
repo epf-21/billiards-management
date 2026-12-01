@@ -11,6 +11,8 @@ Permitir consultar el historial de ventas y sesiones de mesa con filtros por fec
 ## Alcance
 
 - Pestaña Historial en la navegación.
+- Vista combinada de ventas y mesas.
+- Filtros Todos, Ventas y Mesas.
 - Historial de ventas.
 - Historial de atenciones de mesa.
 - Filtros por hoy, 7 días, 30 días y rango personalizado.
@@ -66,6 +68,7 @@ presentation/history/providers/history_providers.dart
 
 ## Criterios de aceptación
 
+- La vista Todos muestra ventas y mesas ordenadas por fecha.
 - El cajero no ve registros de otro usuario.
 - El administrador ve ventas y sesiones de todos.
 - “Hoy”, “7 días”, “30 días” y rango personalizado filtran correctamente.

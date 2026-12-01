@@ -88,6 +88,8 @@ presentation/sessions/providers/session_providers.dart
 - No se abre una sesión en mesa en mantenimiento o inactiva.
 - No se abre si la mesa ya tiene sesión activa o en pausa.
 - No se abre sin turno de caja abierto.
+- En tiempo fijo se muestra el tiempo restante; al llegar a cero se avisa y se pausa la sesión mientras la app está abierta.
+- Al reanudar una sesión fija cuyo tiempo ya se cumplió, pasa a tiempo libre.
 - El cambio de mesa solo va a una mesa libre.
 - La sesión conserva el tiempo total al cambiar de mesa.
 - Finalizar una sesión cerrada devuelve conflicto.
@@ -107,6 +109,8 @@ presentation/sessions/providers/session_providers.dart
 - Se abre una sesión y la mesa pasa a ocupada.
 - No se puede abrir dos veces la misma mesa.
 - Pausar detiene el cobro.
+- El tiempo fijo muestra el restante y se pausa automáticamente al cumplirse si la app está abierta.
+- Reanudar después del límite fijo convierte la sesión a tiempo libre.
 - Cambiar de mesa conserva el tiempo.
 - Finalizar libera la mesa y crea la cuenta.
 - Al reiniciar, el tiempo continúa correctamente.

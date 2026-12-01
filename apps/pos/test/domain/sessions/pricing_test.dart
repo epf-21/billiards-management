@@ -10,15 +10,19 @@ import 'package:pos/domain/sessions/rules/pricing.dart';
 void main() {
   final start = DateTime.utc(2026, 1, 1, 20);
 
-  SesionJuego session({int rate = 1500}) {
+  SesionJuego session({
+    int rate = 1500,
+    ModalidadSesion modalidad = ModalidadSesion.libre,
+    int? minutosContratados,
+  }) {
     return SesionJuego(
       id: 1,
       mesaId: 1,
       tarifaId: 1,
       precioHora: rate,
       abiertaPorUsuarioId: 1,
-      modalidad: ModalidadSesion.libre,
-      minutosContratados: null,
+      modalidad: modalidad,
+      minutosContratados: minutosContratados,
       estado: EstadoSesion.activa,
       iniciadaEn: start,
       finalizadaEn: null,
@@ -55,6 +59,50 @@ void main() {
     );
     expect(quote.minutes, 30);
     expect(quote.timeCents, 750);
+  });
+
+  test('fixed sessions expose the contracted remaining time', () {
+    final fixed = session(
+      modalidad: ModalidadSesion.tiempoDefinido,
+      minutosContratados: 30,
+    );
+    final detail = SesionDetalle(
+      sesion: fixed,
+      pausas: const [],
+      cambios: const [],
+    );
+    expect(Pricing.limitSeconds(fixed), 1800);
+    expect(
+      Pricing.remainingSeconds(detail, start.add(const Duration(minutes: 20))),
+      600,
+    );
+    expect(
+      Pricing.remainingSeconds(detail, start.add(const Duration(minutes: 35))),
+      -300,
+    );
+  });
+
+  test('fixed remaining time ignores pauses', () {
+    final fixed = session(
+      modalidad: ModalidadSesion.tiempoDefinido,
+      minutosContratados: 30,
+    );
+    final detail = SesionDetalle(
+      sesion: fixed,
+      pausas: [
+        PausaSesion(
+          id: 1,
+          sesionJuegoId: 1,
+          pausadaEn: start.add(const Duration(minutes: 10)),
+          reanudadaEn: start.add(const Duration(minutes: 20)),
+        ),
+      ],
+      cambios: const [],
+    );
+    expect(
+      Pricing.remainingSeconds(detail, start.add(const Duration(minutes: 40))),
+      0,
+    );
   });
 
   test('discounts cap at one hour and cannot exceed time', () {

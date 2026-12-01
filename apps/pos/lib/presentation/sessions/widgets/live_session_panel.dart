@@ -7,6 +7,7 @@ import 'package:pos/core/theme/app_typography.dart';
 import 'package:pos/domain/catalog/entities/estado_mesa.dart';
 import 'package:pos/domain/catalog/entities/mesa.dart';
 import 'package:pos/domain/catalog/entities/tarifa.dart';
+import 'package:pos/domain/sessions/entities/modalidad_sesion.dart';
 import 'package:pos/domain/sessions/entities/sesion_detalle.dart';
 import 'package:pos/domain/sessions/entities/sesion_juego.dart';
 import 'package:pos/domain/sessions/rules/pricing.dart';
@@ -176,6 +177,17 @@ class _ActiveSessionPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final paused = session.estaPausada;
+    final limitSeconds = Pricing.limitSeconds(session);
+    final remainingSeconds = limitSeconds == null
+        ? null
+        : limitSeconds - quote.seconds;
+    final limitColor = remainingSeconds == null
+        ? AppColors.muted
+        : remainingSeconds <= 0
+        ? AppColors.red
+        : remainingSeconds <= 300
+        ? AppColors.brass
+        : AppColors.muted;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -192,8 +204,10 @@ class _ActiveSessionPanel extends StatelessWidget {
                       children: [
                         Text(
                           'CUENTA DE MESA',
-                          style: AppTypography.textTheme.labelSmall?.copyWith(
+                          style: AppTypography.textTheme.bodySmall?.copyWith(
                             color: AppColors.muted,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: .4,
                           ),
                         ),
                         const SizedBox(height: AppSpacing.xs),
@@ -204,7 +218,7 @@ class _ActiveSessionPanel extends StatelessWidget {
                         ),
                         Text(
                           '${Money(session.precioHora).formatted} / hora · ${rate?.nombre ?? ''}',
-                          style: AppTypography.textTheme.bodySmall?.copyWith(
+                          style: AppTypography.textTheme.bodyMedium?.copyWith(
                             color: AppColors.muted,
                           ),
                         ),
@@ -225,8 +239,9 @@ class _ActiveSessionPanel extends StatelessWidget {
                     ),
                     child: Text(
                       paused ? 'EN PAUSA' : 'EN JUEGO',
-                      style: AppTypography.textTheme.labelSmall?.copyWith(
+                      style: AppTypography.textTheme.bodySmall?.copyWith(
                         color: paused ? AppColors.slate : AppColors.brassBright,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -254,11 +269,34 @@ class _ActiveSessionPanel extends StatelessWidget {
                   const SizedBox(width: AppSpacing.md),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      session.modalidad.label.toUpperCase(),
-                      style: AppTypography.textTheme.labelSmall?.copyWith(
-                        color: AppColors.muted,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          session.modalidad == ModalidadSesion.tiempoDefinido &&
+                                  session.minutosContratados != null
+                              ? 'FIJO · ${session.minutosContratados} MIN'
+                              : session.modalidad.label.toUpperCase(),
+                          style: AppTypography.textTheme.bodySmall?.copyWith(
+                            color: AppColors.muted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (remainingSeconds != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            remainingSeconds <= 0
+                                ? (paused
+                                      ? 'CUMPLIDO · EN PAUSA'
+                                      : 'CUMPLIDO +${_formatSeconds(-remainingSeconds)}')
+                                : 'RESTAN ${_formatSeconds(remainingSeconds)}',
+                            style: AppTypography.textTheme.bodySmall?.copyWith(
+                              color: limitColor,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ],
@@ -307,6 +345,12 @@ class _ActiveSessionPanel extends StatelessWidget {
                 value: _formatTime(session.iniciadaEn),
               ),
               _BreakdownRow(label: 'Modalidad', value: session.modalidad.label),
+              if (session.modalidad == ModalidadSesion.tiempoDefinido &&
+                  session.minutosContratados != null)
+                _BreakdownRow(
+                  label: 'Tiempo contratado',
+                  value: '${session.minutosContratados} min',
+                ),
               _BreakdownRow(
                 label: 'Tarifa',
                 value: '${Money(session.precioHora).formatted} / hora',
@@ -328,8 +372,10 @@ class _ActiveSessionPanel extends StatelessWidget {
                   children: [
                     Text(
                       'TOTAL A COBRAR',
-                      style: AppTypography.textTheme.labelSmall?.copyWith(
+                      style: AppTypography.textTheme.bodySmall?.copyWith(
                         color: AppColors.muted,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: .4,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
@@ -403,14 +449,14 @@ class _BreakdownRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: AppTypography.textTheme.bodySmall?.copyWith(
+              style: AppTypography.textTheme.bodyMedium?.copyWith(
                 color: AppColors.muted,
               ),
             ),
           ),
           Text(
             value,
-            style: AppTypography.textTheme.bodySmall?.copyWith(
+            style: AppTypography.textTheme.bodyMedium?.copyWith(
               color: AppColors.inkSoft,
             ),
           ),

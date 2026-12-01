@@ -15,6 +15,7 @@ class AppTextField extends StatelessWidget {
     this.errorText,
     this.onChanged,
     this.onSubmitted,
+    this.labelStyle,
     super.key,
   });
 
@@ -27,6 +28,7 @@ class AppTextField extends StatelessWidget {
   final String? errorText;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onSubmitted;
+  final TextStyle? labelStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -42,9 +44,9 @@ class AppTextField extends StatelessWidget {
         labelText: label,
         hintText: hint,
         errorText: errorText,
-        labelStyle: AppTypography.textTheme.bodySmall?.copyWith(
-          color: AppColors.muted,
-        ),
+        labelStyle:
+            labelStyle ??
+            AppTypography.textTheme.bodySmall?.copyWith(color: AppColors.muted),
         filled: true,
         fillColor: AppColors.surface,
         contentPadding: const EdgeInsets.symmetric(

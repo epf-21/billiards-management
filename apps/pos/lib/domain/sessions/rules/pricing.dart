@@ -2,8 +2,10 @@ import 'dart:math' as math;
 
 import 'package:pos/core/errors/app_error.dart';
 import 'package:pos/domain/cash/entities/descuento_cuenta.dart';
+import 'package:pos/domain/sessions/entities/modalidad_sesion.dart';
 import 'package:pos/domain/sessions/entities/pausa_sesion.dart';
 import 'package:pos/domain/sessions/entities/sesion_detalle.dart';
+import 'package:pos/domain/sessions/entities/sesion_juego.dart';
 
 class SessionQuote {
   const SessionQuote({
@@ -28,7 +30,9 @@ abstract final class Pricing {
     if (!end.isAfter(start)) return 0;
     var seconds = end.difference(start).inSeconds;
     for (final pause in pauses) {
-      final pauseStart = pause.pausadaEn.isBefore(start) ? start : pause.pausadaEn;
+      final pauseStart = pause.pausadaEn.isBefore(start)
+          ? start
+          : pause.pausadaEn;
       final pauseEnd = pause.reanudadaEn ?? end;
       final effectiveEnd = pauseEnd.isAfter(end) ? end : pauseEnd;
       if (effectiveEnd.isAfter(pauseStart)) {
@@ -44,6 +48,19 @@ abstract final class Pricing {
     required List<PausaSesion> pauses,
   }) {
     return playedSeconds(start: start, end: end, pauses: pauses) ~/ 60;
+  }
+
+  static int? limitSeconds(SesionJuego session) {
+    if (session.modalidad != ModalidadSesion.tiempoDefinido) return null;
+    final minutes = session.minutosContratados;
+    if (minutes == null || minutes <= 0) return null;
+    return minutes * 60;
+  }
+
+  static int remainingSeconds(SesionDetalle detail, DateTime now) {
+    final limit = limitSeconds(detail.sesion);
+    if (limit == null) return 0;
+    return limit - quote(detail, now).seconds;
   }
 
   static int amountCents({required int rateCents, required int minutes}) {
@@ -91,7 +108,9 @@ abstract final class Pricing {
       throw const ValidationError('El descuento debe ser mayor que cero.');
     }
     if (amountCents > timeCents) {
-      throw const ValidationError('El descuento supera el tiempo de la cuenta.');
+      throw const ValidationError(
+        'El descuento supera el tiempo de la cuenta.',
+      );
     }
   }
 

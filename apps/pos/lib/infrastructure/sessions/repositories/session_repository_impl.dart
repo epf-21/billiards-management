@@ -46,7 +46,9 @@ class SessionRepositoryImpl implements SessionRepository {
         throw const ConflictError('La tarifa de la mesa no está activa.');
       }
 
-      final id = await _database.into(_database.gameSessions).insert(
+      final id = await _database
+          .into(_database.gameSessions)
+          .insert(
             GameSessionsCompanion.insert(
               mesaId: data.tableId,
               tarifaId: rate.id,
@@ -70,15 +72,17 @@ class SessionRepositoryImpl implements SessionRepository {
       if (row.estado != 'activa') {
         throw const ConflictError('La sesión no está activa.');
       }
-      await (_database.update(_database.gameSessions)
-            ..where((table) => table.id.equals(sessionId)))
-          .write(
+      await (_database.update(
+        _database.gameSessions,
+      )..where((table) => table.id.equals(sessionId))).write(
         GameSessionsCompanion(
           estado: const Value('en_pausa'),
           actualizadoEn: Value(at),
         ),
       );
-      await _database.into(_database.sessionPauses).insert(
+      await _database
+          .into(_database.sessionPauses)
+          .insert(
             SessionPausesCompanion.insert(
               sesionJuegoId: sessionId,
               pausadaEn: at,
@@ -88,7 +92,11 @@ class SessionRepositoryImpl implements SessionRepository {
   }
 
   @override
-  Future<void> resume(int sessionId, DateTime at) {
+  Future<void> resume(
+    int sessionId,
+    DateTime at, {
+    bool convertToFree = false,
+  }) {
     return _database.transaction(() async {
       final row = await _sessionRowOrThrow(sessionId);
       if (row.estado != 'en_pausa') {
@@ -109,11 +117,17 @@ class SessionRepositoryImpl implements SessionRepository {
       await (_database.update(_database.sessionPauses)
             ..where((table) => table.id.equals(pause.id)))
           .write(SessionPausesCompanion(reanudadaEn: Value(at)));
-      await (_database.update(_database.gameSessions)
-            ..where((table) => table.id.equals(sessionId)))
-          .write(
+      await (_database.update(
+        _database.gameSessions,
+      )..where((table) => table.id.equals(sessionId))).write(
         GameSessionsCompanion(
           estado: const Value('activa'),
+          modalidad: convertToFree
+              ? const Value('libre')
+              : const Value.absent(),
+          minutosContratados: convertToFree
+              ? const Value<int?>(null)
+              : const Value.absent(),
           actualizadoEn: Value(at),
         ),
       );
@@ -162,7 +176,9 @@ class SessionRepositoryImpl implements SessionRepository {
         minutes: minutes,
       );
 
-      await _database.into(_database.tableChanges).insert(
+      await _database
+          .into(_database.tableChanges)
+          .insert(
             TableChangesCompanion.insert(
               sesionJuegoId: sessionId,
               mesaOrigenId: row.mesaId,
@@ -173,9 +189,9 @@ class SessionRepositoryImpl implements SessionRepository {
               monto: amount,
             ),
           );
-      await (_database.update(_database.gameSessions)
-            ..where((table) => table.id.equals(sessionId)))
-          .write(
+      await (_database.update(
+        _database.gameSessions,
+      )..where((table) => table.id.equals(sessionId))).write(
         GameSessionsCompanion(
           mesaId: Value(targetTableId),
           tarifaId: Value(targetRate.id),
@@ -210,13 +226,15 @@ class SessionRepositoryImpl implements SessionRepository {
       final discount = data.discount;
       final discountAmount = discount?.monto ?? 0;
       if (discountAmount > quote.timeCents) {
-        throw const ValidationError('El descuento supera el tiempo de la cuenta.');
+        throw const ValidationError(
+          'El descuento supera el tiempo de la cuenta.',
+        );
       }
       final total = quote.timeCents - discountAmount;
 
-      await (_database.update(_database.gameSessions)
-            ..where((table) => table.id.equals(data.sessionId)))
-          .write(
+      await (_database.update(
+        _database.gameSessions,
+      )..where((table) => table.id.equals(data.sessionId))).write(
         GameSessionsCompanion(
           estado: const Value('finalizada'),
           finalizadaEn: Value(data.at),
@@ -225,7 +243,9 @@ class SessionRepositoryImpl implements SessionRepository {
       );
       await _setTableStatus(row.mesaId, 'libre', data.at);
 
-      final accountId = await _database.into(_database.accounts).insert(
+      final accountId = await _database
+          .into(_database.accounts)
+          .insert(
             AccountsCompanion.insert(
               sesionJuegoId: data.sessionId,
               montoTiempo: quote.timeCents,
@@ -237,7 +257,9 @@ class SessionRepositoryImpl implements SessionRepository {
           );
 
       if (discount != null && discountAmount > 0) {
-        await _database.into(_database.accountDiscounts).insert(
+        await _database
+            .into(_database.accountDiscounts)
+            .insert(
               AccountDiscountsCompanion.insert(
                 cuentaId: accountId,
                 tipo: discount.tipo.dbValue,
@@ -304,18 +326,11 @@ class SessionRepositoryImpl implements SessionRepository {
     return row;
   }
 
-  Future<void> _setTableStatus(
-    int tableId,
-    String status,
-    DateTime at,
-  ) async {
-    await (_database.update(_database.billiardTables)
-          ..where((table) => table.id.equals(tableId)))
-        .write(
-      BilliardTablesCompanion(
-        estado: Value(status),
-        actualizadoEn: Value(at),
-      ),
+  Future<void> _setTableStatus(int tableId, String status, DateTime at) async {
+    await (_database.update(
+      _database.billiardTables,
+    )..where((table) => table.id.equals(tableId))).write(
+      BilliardTablesCompanion(estado: Value(status), actualizadoEn: Value(at)),
     );
   }
 

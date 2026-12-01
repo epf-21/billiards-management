@@ -6,6 +6,7 @@ import 'package:pos/domain/catalog/entities/mesa.dart';
 import 'package:pos/domain/catalog/entities/tarifa.dart';
 import 'package:pos/domain/sessions/entities/modalidad_sesion.dart';
 import 'package:pos/presentation/shared/widgets/app_form_dialog.dart';
+import 'package:pos/presentation/shared/widgets/app_text_field.dart';
 
 class StartSessionChoice {
   const StartSessionChoice({required this.mode, this.minutes});
@@ -38,8 +39,30 @@ class _StartSessionDialog extends StatefulWidget {
 }
 
 class _StartSessionDialogState extends State<_StartSessionDialog> {
+  final _minutes = TextEditingController(text: '60');
   ModalidadSesion _mode = ModalidadSesion.libre;
-  int _minutes = 60;
+  String? _error;
+
+  @override
+  void dispose() {
+    _minutes.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_mode == ModalidadSesion.tiempoDefinido) {
+      final minutes = int.tryParse(_minutes.text.trim());
+      if (minutes == null || minutes <= 0) {
+        setState(() => _error = 'Ingresa los minutos contratados.');
+        return;
+      }
+      Navigator.of(
+        context,
+      ).pop(StartSessionChoice(mode: _mode, minutes: minutes));
+      return;
+    }
+    Navigator.of(context).pop(StartSessionChoice(mode: _mode));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,14 +70,7 @@ class _StartSessionDialogState extends State<_StartSessionDialog> {
       title: 'Abrir ${widget.table.nombre}',
       saveLabel: 'Abrir sesión',
       onCancel: () => Navigator.of(context).pop(),
-      onSave: () {
-        Navigator.of(context).pop(
-          StartSessionChoice(
-            mode: _mode,
-            minutes: _mode == ModalidadSesion.tiempoDefinido ? _minutes : null,
-          ),
-        );
-      },
+      onSave: _submit,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -79,35 +95,26 @@ class _StartSessionDialogState extends State<_StartSessionDialog> {
               ),
             ],
             selected: {_mode},
-            onSelectionChanged: (value) => setState(() => _mode = value.first),
+            onSelectionChanged: (value) => setState(() {
+              _mode = value.first;
+              _error = null;
+            }),
           ),
           if (_mode == ModalidadSesion.tiempoDefinido) ...[
             const SizedBox(height: AppSpacing.md),
-            DropdownButtonFormField<int>(
-              initialValue: _minutes,
-              decoration: const InputDecoration(
-                labelText: 'Minutos contratados',
-              ),
-              items: const [30, 45, 60, 90, 120]
-                  .map(
-                    (minutes) => DropdownMenuItem(
-                      value: minutes,
-                      child: Text('$minutes minutos'),
-                    ),
-                  )
-                  .toList(growable: false),
-              onChanged: (value) {
-                if (value != null) setState(() => _minutes = value);
+            AppTextField(
+              controller: _minutes,
+              label: 'Minutos contratados',
+              hint: '60',
+              keyboardType: TextInputType.number,
+              autofocus: true,
+              errorText: _error,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
               },
+              onSubmitted: _submit,
             ),
           ],
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            'La tarifa se cobra por minuto jugado. Las pausas no se cobran.',
-            style: AppTypography.textTheme.bodySmall?.copyWith(
-              color: AppColors.muted,
-            ),
-          ),
         ],
       ),
     );

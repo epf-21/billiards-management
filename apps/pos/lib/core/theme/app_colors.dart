@@ -39,6 +39,7 @@ abstract final class AppColors {
   static const slate = Color(0xFF5C6B70);
   static const slateLight = Color(0xFFA4B8BF);
   static const slateSoft = Color(0x1F5C6B70);
+  static const skySoft = Color(0xFFE8F8FA);
 
   static const line = Color(0x2E141812);
   static const lineStrong = Color(0x61141812);

@@ -20,11 +20,16 @@ class FinalizeSessionDialog {
     required SesionDetalle detail,
     required SessionQuote quote,
     required int userId,
+    VoidCallback? onSessionLost,
   }) {
     return showDialog<Cuenta>(
       context: context,
-      builder: (_) =>
-          _FinalizeSessionDialog(detail: detail, quote: quote, userId: userId),
+      builder: (_) => _FinalizeSessionDialog(
+        detail: detail,
+        quote: quote,
+        userId: userId,
+        onSessionLost: onSessionLost,
+      ),
     );
   }
 }
@@ -34,11 +39,13 @@ class _FinalizeSessionDialog extends ConsumerStatefulWidget {
     required this.detail,
     required this.quote,
     required this.userId,
+    this.onSessionLost,
   });
 
   final SesionDetalle detail;
   final SessionQuote quote;
   final int userId;
+  final VoidCallback? onSessionLost;
 
   @override
   ConsumerState<_FinalizeSessionDialog> createState() =>
@@ -87,6 +94,11 @@ class _FinalizeSessionDialogState
       );
       if (mounted) Navigator.of(context).pop(account);
     } catch (error) {
+      if (error is NotFoundError) {
+        widget.onSessionLost?.call();
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
       if (mounted) {
         setState(() {
           _error = error is AppError ? error.message : 'No se pudo finalizar.';
@@ -122,8 +134,10 @@ class _FinalizeSessionDialogState
           const SizedBox(height: AppSpacing.lg),
           Text(
             'DESCUENTO DE CUENTA',
-            style: AppTypography.textTheme.labelSmall?.copyWith(
+            style: AppTypography.textTheme.bodySmall?.copyWith(
               color: AppColors.muted,
+              fontWeight: FontWeight.w600,
+              letterSpacing: .4,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -172,7 +186,7 @@ class _FinalizeSessionDialogState
             const SizedBox(height: AppSpacing.sm),
             Text(
               '1 hora a ${Money(widget.quote.currentRateCents).formatted}/h',
-              style: AppTypography.textTheme.bodySmall?.copyWith(
+              style: AppTypography.textTheme.bodyMedium?.copyWith(
                 color: AppColors.muted,
               ),
             ),
@@ -181,7 +195,7 @@ class _FinalizeSessionDialogState
             const SizedBox(height: AppSpacing.sm),
             Text(
               _error!,
-              style: AppTypography.textTheme.bodySmall?.copyWith(
+              style: AppTypography.textTheme.bodyMedium?.copyWith(
                 color: AppColors.red,
               ),
             ),
@@ -249,8 +263,9 @@ class _DiscountButton extends StatelessWidget {
         child: Text(
           label,
           textAlign: TextAlign.center,
-          style: AppTypography.textTheme.labelSmall?.copyWith(
+          style: AppTypography.textTheme.bodySmall?.copyWith(
             color: selected ? AppColors.ink : AppColors.inkSoft,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),

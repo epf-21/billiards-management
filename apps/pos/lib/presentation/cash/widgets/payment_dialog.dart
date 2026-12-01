@@ -130,8 +130,9 @@ class _PaymentDialogState extends ConsumerState<_PaymentDialog> {
         children: [
           Text(
             widget.subjectLabel,
-            style: AppTypography.textTheme.titleMedium?.copyWith(
+            style: AppTypography.textTheme.titleLarge?.copyWith(
               color: AppColors.ink,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -145,12 +146,19 @@ class _PaymentDialogState extends ConsumerState<_PaymentDialog> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             autofocus: true,
             errorText: _error,
+            labelStyle: AppTypography.textTheme.bodyMedium?.copyWith(
+              color: AppColors.muted,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
             'MÉTODO DE PAGO',
-            style: AppTypography.textTheme.labelSmall?.copyWith(
+            style: AppTypography.textTheme.bodySmall?.copyWith(
               color: AppColors.muted,
+              fontWeight: FontWeight.w600,
+              letterSpacing: .4,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -163,8 +171,12 @@ class _PaymentDialogState extends ConsumerState<_PaymentDialog> {
                   selected: _metodo == method,
                   onSelected: (_) => setState(() => _metodo = method),
                   selectedColor: AppColors.brassSoft,
+                  labelStyle: AppTypography.textTheme.bodyMedium?.copyWith(
+                    color: AppColors.inkSoft,
+                    fontWeight: FontWeight.w600,
+                  ),
                   shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadius.xsAll,
+                    borderRadius: AppRadius.smAll,
                   ),
                 ),
             ],
@@ -199,16 +211,16 @@ class _Line extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: AppTypography.textTheme.bodySmall?.copyWith(
+              style: AppTypography.textTheme.bodyMedium?.copyWith(
                 color: AppColors.muted,
               ),
             ),
           ),
           Text(
             value,
-            style: AppTypography.textTheme.bodyMedium?.copyWith(
+            style: AppTypography.textTheme.bodyLarge?.copyWith(
               color: AppColors.ink,
-              fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: strong ? FontWeight.w700 : FontWeight.w600,
             ),
           ),
         ],

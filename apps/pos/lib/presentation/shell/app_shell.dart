@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pos/core/config/app_config.dart';
 import 'package:pos/core/theme/app_colors.dart';
@@ -8,6 +9,8 @@ import 'package:pos/core/theme/app_radius.dart';
 import 'package:pos/core/theme/app_spacing.dart';
 import 'package:pos/core/theme/app_typography.dart';
 import 'package:pos/domain/auth/entities/usuario.dart';
+import 'package:pos/domain/sessions/entities/estado_sesion.dart';
+import 'package:pos/domain/sessions/rules/pricing.dart';
 import 'package:pos/presentation/auth/pages/users_page.dart';
 import 'package:pos/presentation/auth/providers/auth_providers.dart';
 import 'package:pos/presentation/auth/widgets/change_password_dialog.dart';
@@ -15,8 +18,10 @@ import 'package:pos/presentation/cash/pages/cash_page.dart';
 import 'package:pos/presentation/cash/providers/cash_providers.dart';
 import 'package:pos/presentation/catalog/pages/catalog_page.dart';
 import 'package:pos/presentation/history/pages/history_page.dart';
+import 'package:pos/infrastructure/database/database_providers.dart';
 import 'package:pos/presentation/sales/pages/counter_page.dart';
 import 'package:pos/presentation/salon/pages/salon_page.dart';
+import 'package:pos/presentation/sessions/providers/session_providers.dart';
 import 'package:pos/presentation/shared/widgets/app_empty_state.dart';
 import 'package:pos/presentation/shared/widgets/app_page_header.dart';
 
@@ -29,7 +34,57 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
+  final Set<int> _autoPausing = {};
   int _selectedIndex = 0;
+  Timer? _limitTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _limitTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _enforceFixedLimits(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _limitTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _enforceFixedLimits() async {
+    final sessions = ref.read(openSessionsProvider).valueOrNull;
+    if (sessions == null) return;
+    final now = ref.read(clockProvider).now();
+    for (final detail in sessions) {
+      final session = detail.sesion;
+      if (session.estado != EstadoSesion.activa) continue;
+      final limit = Pricing.limitSeconds(session);
+      if (limit == null || Pricing.remainingSeconds(detail, now) > 0) continue;
+      if (!_autoPausing.add(session.id)) continue;
+      try {
+        await ref.read(pausarSesionProvider)(session.id);
+        ref.invalidate(openSessionsProvider);
+        if (!mounted) return;
+        SystemSound.play(SystemSoundType.alert);
+        HapticFeedback.vibrate();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Mesa ${session.mesaId}: tiempo fijo cumplido. La mesa quedó en pausa.',
+            ),
+            backgroundColor: AppColors.brass,
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      } catch (_) {
+        // A concurrent manual pause can win the state transition.
+      } finally {
+        _autoPausing.remove(session.id);
+      }
+    }
+  }
 
   void _logout() {
     ref.read(authControllerProvider.notifier).logout();

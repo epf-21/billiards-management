@@ -25,6 +25,7 @@ import 'package:pos/presentation/sessions/widgets/finalize_session_dialog.dart';
 import 'package:pos/presentation/sessions/widgets/live_session_panel.dart';
 import 'package:pos/presentation/sessions/widgets/start_session_dialog.dart';
 import 'package:pos/presentation/shared/widgets/app_empty_state.dart';
+import 'package:pos/presentation/shared/widgets/app_filter_chip.dart';
 
 class SalonPage extends ConsumerStatefulWidget {
   const SalonPage({super.key});
@@ -120,6 +121,7 @@ class _SalonPageState extends ConsumerState<SalonPage> {
                     setState(() => _query = value.trim().toLowerCase()),
                 filter: _filter,
                 onFilter: (value) => setState(() => _filter = value),
+                onRefresh: _refresh,
               ),
               const SizedBox(height: AppSpacing.lg),
               Expanded(
@@ -254,7 +256,11 @@ class _SalonPageState extends ConsumerState<SalonPage> {
       _refresh();
       _snack('${table.nombre} abierta.');
     } catch (error) {
-      _snack(_message(error), error: true);
+      if (error is NotFoundError) {
+        _sessionLost();
+      } else {
+        _snack(_message(error), error: true);
+      }
     }
   }
 
@@ -264,7 +270,11 @@ class _SalonPageState extends ConsumerState<SalonPage> {
       await ref.read(pausarSesionProvider)(sessionId);
       _refresh();
     } catch (error) {
-      _snack(_message(error), error: true);
+      if (error is NotFoundError) {
+        _sessionLost();
+      } else {
+        _snack(_message(error), error: true);
+      }
     }
   }
 
@@ -274,7 +284,11 @@ class _SalonPageState extends ConsumerState<SalonPage> {
       await ref.read(reanudarSesionProvider)(sessionId);
       _refresh();
     } catch (error) {
-      _snack(_message(error), error: true);
+      if (error is NotFoundError) {
+        _sessionLost();
+      } else {
+        _snack(_message(error), error: true);
+      }
     }
   }
 
@@ -298,7 +312,11 @@ class _SalonPageState extends ConsumerState<SalonPage> {
       setState(() => _selectedId = targetId);
       _refresh();
     } catch (error) {
-      _snack(_message(error), error: true);
+      if (error is NotFoundError) {
+        _sessionLost();
+      } else {
+        _snack(_message(error), error: true);
+      }
     }
   }
 
@@ -312,6 +330,7 @@ class _SalonPageState extends ConsumerState<SalonPage> {
       detail: detail,
       quote: quote,
       userId: userId,
+      onSessionLost: _sessionLost,
     );
     if (account == null || !mounted) return;
     setState(() => _selectedId = detail.sesion.mesaId);
@@ -339,6 +358,12 @@ class _SalonPageState extends ConsumerState<SalonPage> {
     } else {
       _snack('Cuenta generada. Queda pendiente en Caja.');
     }
+  }
+
+  void _sessionLost() {
+    if (!mounted) return;
+    _refresh();
+    _snack('La sesión ya no existe. Se actualizó el salón.', error: true);
   }
 
   void _refreshCash() {
@@ -450,12 +475,14 @@ class _Header extends StatelessWidget {
     required this.filter,
     required this.onFilter,
     required this.onSearch,
+    required this.onRefresh,
   });
 
   final List<Mesa> tables;
   final EstadoMesa? filter;
   final ValueChanged<EstadoMesa?> onFilter;
   final ValueChanged<String> onSearch;
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -482,27 +509,27 @@ class _Header extends StatelessWidget {
       spacing: AppSpacing.sm,
       runSpacing: AppSpacing.sm,
       children: [
-        _Filter(
+        AppFilterChip(
           label: 'Todas',
           active: filter == null,
           onTap: () => onFilter(null),
         ),
-        _Filter(
+        AppFilterChip(
           label: 'Libres',
           active: filter == EstadoMesa.libre,
           onTap: () => onFilter(EstadoMesa.libre),
         ),
-        _Filter(
+        AppFilterChip(
           label: 'Ocupadas',
           active: filter == EstadoMesa.ocupada,
           onTap: () => onFilter(EstadoMesa.ocupada),
         ),
-        _Filter(
+        AppFilterChip(
           label: 'Reservadas',
           active: filter == EstadoMesa.reservada,
           onTap: () => onFilter(EstadoMesa.reservada),
         ),
-        _Filter(
+        AppFilterChip(
           label: 'Mantenimiento',
           active: filter == EstadoMesa.mantenimiento,
           onTap: () => onFilter(EstadoMesa.mantenimiento),
@@ -560,7 +587,17 @@ class _Header extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              Align(alignment: Alignment.centerLeft, child: counts),
+              Row(
+                children: [
+                  Expanded(child: counts),
+                  IconButton(
+                    tooltip: 'Actualizar salón',
+                    onPressed: onRefresh,
+                    icon: const Icon(Icons.refresh, size: 20),
+                    color: AppColors.muted,
+                  ),
+                ],
+              ),
             ] else
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -576,6 +613,13 @@ class _Header extends StatelessWidget {
                     ),
                   ),
                   counts,
+                  const SizedBox(width: AppSpacing.sm),
+                  IconButton(
+                    tooltip: 'Actualizar salón',
+                    onPressed: onRefresh,
+                    icon: const Icon(Icons.refresh, size: 20),
+                    color: AppColors.muted,
+                  ),
                 ],
               ),
             const SizedBox(height: AppSpacing.lg),
@@ -624,48 +668,6 @@ class _Meta extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _Filter extends StatelessWidget {
-  const _Filter({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadius.xsAll,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: active ? AppColors.felt800 : AppColors.surface,
-          border: Border.all(
-            color: active ? AppColors.felt800 : AppColors.line,
-          ),
-          borderRadius: AppRadius.smAll,
-        ),
-        child: Text(
-          label.toUpperCase(),
-          style: AppTypography.textTheme.bodySmall?.copyWith(
-            color: active ? AppColors.parchment : AppColors.inkSoft,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: .3,
-          ),
-        ),
-      ),
     );
   }
 }

@@ -39,7 +39,7 @@ abstract interface class SessionRepository {
   Future<SesionDetalle?> detail(int sessionId);
   Future<SesionJuego> start(StartSessionData data);
   Future<void> pause(int sessionId, DateTime at);
-  Future<void> resume(int sessionId, DateTime at);
+  Future<void> resume(int sessionId, DateTime at, {bool convertToFree = false});
   Future<SesionJuego> changeTable({
     required int sessionId,
     required int targetTableId,

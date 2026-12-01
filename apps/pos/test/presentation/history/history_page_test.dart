@@ -80,7 +80,7 @@ void main() {
     expect(find.text('HISTORIAL'), findsOneWidget);
     expect(find.text('Venta #12'), findsOneWidget);
     expect(find.text('Coca-Cola x2'), findsOneWidget);
-    await tester.tap(find.text('Mesas'));
+    await tester.tap(find.text('MESAS'));
     await tester.pump();
     expect(find.text('Mesa 1'), findsOneWidget);
     expect(find.textContaining('Administrador'), findsWidgets);

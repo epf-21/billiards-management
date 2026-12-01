@@ -42,6 +42,8 @@ class _CounterPageState extends ConsumerState<CounterPage> {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 700;
+    final pagePadding = narrow ? AppSpacing.lg : AppSpacing.xl;
     final productsAsync = ref.watch(productsProvider);
     final categories = ref.watch(categoriesProvider).valueOrNull ?? const [];
     final recent = ref.watch(recentSalesProvider).valueOrNull ?? const [];
@@ -83,33 +85,49 @@ class _CounterPageState extends ConsumerState<CounterPage> {
         final content = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AppPageHeader(
-              title: 'Mostrador',
-              subtitle: shift == null
-                  ? 'Abre un turno de caja para cobrar.'
-                  : 'Venta directa de productos, sin mesa.',
-              trailing: _SearchField(
-                controller: _search,
-                onChanged: (_) => setState(() {}),
-              ),
-            ),
+            const AppPageHeader(title: 'Mostrador'),
             const SizedBox(height: AppSpacing.lg),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: [
-                _CategoryChip(
-                  label: 'Todos',
-                  selected: _categoryId == null,
-                  onTap: () => setState(() => _categoryId = null),
-                ),
-                for (final category in categories)
-                  _CategoryChip(
-                    label: category.nombre,
-                    selected: _categoryId == category.id,
-                    onTap: () => setState(() => _categoryId = category.id),
-                  ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 620;
+                final filters = Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    _CategoryChip(
+                      label: 'Todos',
+                      selected: _categoryId == null,
+                      onTap: () => setState(() => _categoryId = null),
+                    ),
+                    for (final category in categories)
+                      _CategoryChip(
+                        label: category.nombre,
+                        selected: _categoryId == category.id,
+                        onTap: () => setState(() => _categoryId = category.id),
+                      ),
+                  ],
+                );
+                final search = _SearchField(
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                );
+                if (compact) {
+                  return Column(
+                    children: [
+                      filters,
+                      const SizedBox(height: AppSpacing.md),
+                      SizedBox(width: double.infinity, child: search),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: filters),
+                    const SizedBox(width: AppSpacing.lg),
+                    SizedBox(width: 260, child: search),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: AppSpacing.lg),
             if (visible.isEmpty)
@@ -190,7 +208,7 @@ class _CounterPageState extends ConsumerState<CounterPage> {
         );
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: EdgeInsets.all(pagePadding),
           child: LayoutBuilder(
             builder: (context, constraints) {
               if (constraints.maxWidth < 1120) {
@@ -207,7 +225,10 @@ class _CounterPageState extends ConsumerState<CounterPage> {
                 children: [
                   Expanded(child: content),
                   const SizedBox(width: AppSpacing.xl),
-                  SizedBox(width: 380, child: cart),
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.huge),
+                    child: SizedBox(width: 380, child: cart),
+                  ),
                 ],
               );
             },
@@ -364,14 +385,34 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 250,
+      height: 44,
       child: TextField(
         controller: controller,
         onChanged: onChanged,
-        decoration: const InputDecoration(
+        style: AppTypography.textTheme.bodyMedium?.copyWith(
+          color: AppColors.ink,
+        ),
+        decoration: InputDecoration(
           hintText: 'Buscar producto...',
-          prefixIcon: Icon(Icons.search, size: 18),
-          isDense: true,
+          hintStyle: AppTypography.textTheme.bodyMedium?.copyWith(
+            color: AppColors.muted,
+          ),
+          prefixIcon: const Icon(
+            Icons.search,
+            size: 18,
+            color: AppColors.muted,
+          ),
+          filled: true,
+          fillColor: AppColors.surface,
+          contentPadding: EdgeInsets.zero,
+          enabledBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: AppColors.line),
+            borderRadius: AppRadius.smAll,
+          ),
+          focusedBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: AppColors.brass),
+            borderRadius: AppRadius.smAll,
+          ),
         ),
       ),
     );
@@ -396,10 +437,12 @@ class _CategoryChip extends StatelessWidget {
       selected: selected,
       onSelected: (_) => onTap(),
       selectedColor: AppColors.felt800,
-      labelStyle: AppTypography.textTheme.labelSmall?.copyWith(
+      labelStyle: AppTypography.textTheme.bodyMedium?.copyWith(
         color: selected ? AppColors.parchment : AppColors.inkSoft,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
       ),
-      shape: const RoundedRectangleBorder(borderRadius: AppRadius.xsAll),
+      shape: const RoundedRectangleBorder(borderRadius: AppRadius.smAll),
     );
   }
 }
@@ -435,8 +478,9 @@ class _ProductCard extends StatelessWidget {
                     product.nombre,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.textTheme.bodyMedium?.copyWith(
+                    style: AppTypography.textTheme.titleMedium?.copyWith(
                       color: AppColors.ink,
+                      fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -468,13 +512,35 @@ class _ProductCard extends StatelessWidget {
                 fontFamily: AppTypography.fontMono,
               ),
             ),
-            Text(
-              stockLabel,
-              style: AppTypography.textTheme.bodySmall?.copyWith(
-                color: product.stock <= 0 && !product.esServicio
-                    ? AppColors.red
-                    : AppColors.muted,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    stockLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.textTheme.bodySmall?.copyWith(
+                      color: product.stock <= 0 && !product.esServicio
+                          ? AppColors.red
+                          : AppColors.muted,
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 26,
+                  height: 26,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: AppColors.brass,
+                    borderRadius: AppRadius.smAll,
+                  ),
+                  child: const Icon(
+                    Icons.add,
+                    size: 17,
+                    color: AppColors.felt950,
+                  ),
+                ),
+              ],
             ),
           ],
         ),

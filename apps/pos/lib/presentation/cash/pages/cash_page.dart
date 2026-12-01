@@ -28,6 +28,8 @@ class CashPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final narrow = MediaQuery.sizeOf(context).width < 700;
+    final pagePadding = narrow ? AppSpacing.lg : AppSpacing.xl;
     final shift = ref.watch(currentShiftProvider);
     return shift.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -39,7 +41,7 @@ class CashPage extends ConsumerWidget {
       data: (current) {
         if (current == null) {
           return Padding(
-            padding: const EdgeInsets.all(AppSpacing.xl),
+            padding: EdgeInsets.all(pagePadding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -84,6 +86,8 @@ class _OpenCashView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final narrow = MediaQuery.sizeOf(context).width < 700;
+    final pagePadding = narrow ? AppSpacing.lg : AppSpacing.xl;
     final summary = ref.watch(cashSummaryProvider(shiftId));
     final pending = ref.watch(pendingAccountsProvider).valueOrNull ?? const [];
     final pendingSales =
@@ -102,7 +106,7 @@ class _OpenCashView extends ConsumerWidget {
       ),
       data: (data) {
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: EdgeInsets.all(pagePadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

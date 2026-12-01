@@ -14,6 +14,7 @@ import 'package:pos/presentation/auth/widgets/change_password_dialog.dart';
 import 'package:pos/presentation/cash/pages/cash_page.dart';
 import 'package:pos/presentation/cash/providers/cash_providers.dart';
 import 'package:pos/presentation/catalog/pages/catalog_page.dart';
+import 'package:pos/presentation/history/pages/history_page.dart';
 import 'package:pos/presentation/sales/pages/counter_page.dart';
 import 'package:pos/presentation/salon/pages/salon_page.dart';
 import 'package:pos/presentation/shared/widgets/app_empty_state.dart';
@@ -27,6 +28,7 @@ class AppShell extends ConsumerStatefulWidget {
 }
 
 class _AppShellState extends ConsumerState<AppShell> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   int _selectedIndex = 0;
 
   void _logout() {
@@ -54,6 +56,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         Icons.point_of_sale_outlined,
         shiftOpen ? 'Abierta' : 'Cerrada',
       ),
+      const _ShellItem('Historial', Icons.history, null),
       const _ShellItem('Productos', Icons.inventory_2_outlined, null),
       const _ShellItem('Reportes', Icons.bar_chart_rounded, null),
       if (user.esAdministrador)
@@ -63,48 +66,81 @@ class _AppShellState extends ConsumerState<AppShell> {
         ? items.length - 1
         : _selectedIndex;
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final compact = constraints.maxWidth < 920;
-            return Row(
-              children: [
-                _Sidebar(
-                  items: items,
-                  selectedIndex: selectedIndex,
-                  compact: compact,
-                  onSelected: (index) => setState(() => _selectedIndex = index),
-                ),
-                Expanded(
-                  child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final mobile = constraints.maxWidth < 900;
+        return Scaffold(
+          key: _scaffoldKey,
+          backgroundColor: AppColors.paper,
+          drawer: mobile
+              ? Drawer(
+                  width: 224,
+                  backgroundColor: AppColors.railMid,
+                  child: SafeArea(
+                    child: _Sidebar(
+                      items: items,
+                      selectedIndex: selectedIndex,
+                      compact: false,
+                      onSelected: (index) {
+                        setState(() => _selectedIndex = index);
+                        _scaffoldKey.currentState?.closeDrawer();
+                      },
+                    ),
+                  ),
+                )
+              : null,
+          body: SafeArea(
+            child: mobile
+                ? Column(
                     children: [
-                      _TopBar(
+                      _MobileTopBar(
                         user: user,
                         shiftOpen: shiftOpen,
                         onChangePassword: _openChangePassword,
                         onLogout: _logout,
+                        onMenu: () => _scaffoldKey.currentState?.openDrawer(),
                       ),
                       Expanded(child: _pageFor(selectedIndex, user)),
                     ],
+                  )
+                : Row(
+                    children: [
+                      _Sidebar(
+                        items: items,
+                        selectedIndex: selectedIndex,
+                        compact: false,
+                        onSelected: (index) =>
+                            setState(() => _selectedIndex = index),
+                      ),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            _TopBar(
+                              user: user,
+                              shiftOpen: shiftOpen,
+                              onChangePassword: _openChangePassword,
+                              onLogout: _logout,
+                            ),
+                            Expanded(child: _pageFor(selectedIndex, user)),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
   Widget _pageFor(int index, Usuario user) {
-    if (index == 5 && user.esAdministrador) return const UsersPage();
+    if (index == 6 && user.esAdministrador) return const UsersPage();
     return switch (index) {
       0 => const SalonPage(),
       1 => const CounterPage(),
       2 => const CashPage(),
-      3 => CatalogPage(isAdmin: user.esAdministrador),
+      3 => const HistoryPage(),
+      4 => CatalogPage(isAdmin: user.esAdministrador),
       _ => const _SectionPlaceholder(
         title: 'Reportes',
         icon: Icons.bar_chart_rounded,
@@ -140,7 +176,7 @@ class _Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 160),
-      width: compact ? 76 : 224,
+      width: compact ? 64 : 224,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -286,6 +322,77 @@ class _Sidebar extends StatelessWidget {
                 );
               },
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MobileTopBar extends StatelessWidget {
+  const _MobileTopBar({
+    required this.user,
+    required this.shiftOpen,
+    required this.onChangePassword,
+    required this.onLogout,
+    required this.onMenu,
+  });
+
+  final Usuario user;
+  final bool shiftOpen;
+  final VoidCallback onChangePassword;
+  final VoidCallback onLogout;
+  final VoidCallback onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 60,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [AppColors.railTop, AppColors.railMid, AppColors.railBottom],
+          stops: [0, .58, 1],
+        ),
+        border: Border(bottom: BorderSide(color: AppColors.lineStrong)),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Abrir menú',
+            onPressed: onMenu,
+            icon: const Icon(Icons.menu, color: AppColors.parchment, size: 22),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(
+              AppConfig.businessName.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.textTheme.titleMedium?.copyWith(
+                color: AppColors.parchment,
+                fontFamily: AppTypography.fontDisplay,
+                fontWeight: FontWeight.w700,
+                letterSpacing: .4,
+              ),
+            ),
+          ),
+          Tooltip(
+            message: shiftOpen ? 'Caja abierta' : 'Caja cerrada',
+            child: Icon(
+              Icons.point_of_sale_outlined,
+              size: 20,
+              color: shiftOpen ? AppColors.green : AppColors.muted,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          _UserMenu(
+            user: user,
+            showDetails: false,
+            onChangePassword: onChangePassword,
+            onLogout: onLogout,
           ),
         ],
       ),

@@ -20,8 +20,9 @@ class UsersPage extends ConsumerWidget {
     final actor = ref.watch(authControllerProvider);
     final users = ref.watch(listarUsuariosProvider);
     if (actor == null) return const SizedBox.shrink();
+    final narrow = MediaQuery.sizeOf(context).width < 700;
     return Padding(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      padding: EdgeInsets.all(narrow ? AppSpacing.lg : AppSpacing.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -53,28 +53,23 @@ class LiveSessionPanel extends StatelessWidget {
             border: Border.all(color: AppColors.lineStrong),
           ),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Container(height: 6, color: AppColors.brass),
-              Expanded(
-                child: detail == null
-                    ? _EmptyTablePanel(
-                        table: table,
-                        rate: rate,
-                        onStart: onStart,
-                      )
-                    : _ActiveSessionPanel(
-                        table: table,
-                        rate: rate,
-                        detail: detail!,
-                        quote:
-                            quote ??
-                            Pricing.quote(detail!, DateTime.now().toUtc()),
-                        onPause: onPause,
-                        onResume: onResume,
-                        onChangeTable: onChangeTable,
-                        onFinish: onFinish,
-                      ),
-              ),
+              detail == null
+                  ? _EmptyTablePanel(table: table, rate: rate, onStart: onStart)
+                  : _ActiveSessionPanel(
+                      table: table,
+                      rate: rate,
+                      detail: detail!,
+                      quote:
+                          quote ??
+                          Pricing.quote(detail!, DateTime.now().toUtc()),
+                      onPause: onPause,
+                      onResume: onResume,
+                      onChangeTable: onChangeTable,
+                      onFinish: onFinish,
+                    ),
             ],
           ),
         ),
@@ -182,6 +177,7 @@ class _ActiveSessionPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final paused = session.estaPausada;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -287,61 +283,35 @@ class _ActiveSessionPanel extends StatelessWidget {
                   AppButton(label: 'Finalizar', onPressed: onFinish),
                 ],
               ),
-              const SizedBox(height: AppSpacing.lg),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: AppColors.brassSoft,
-                  border: const Border(
-                    left: BorderSide(color: AppColors.brass, width: 2),
-                  ),
-                ),
-                child: Text(
-                  'La cuenta cobra solo tiempo. El descuento por tarjeta o manual se elige al finalizar.',
-                  style: AppTypography.textTheme.bodySmall?.copyWith(
-                    color: AppColors.inkSoft,
-                  ),
-                ),
-              ),
             ],
           ),
         ),
         const Divider(height: 1, color: AppColors.line),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              children: [
-                _Line(
-                  label: 'Tiempo · ${quote.minutes} min',
-                  value: Money(quote.timeCents).formatted,
-                ),
-                const Divider(color: AppColors.line),
-                _Line(
-                  label: 'Total de tiempo',
-                  value: Money(quote.timeCents).formatted,
-                  total: true,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                _BreakdownRow(
-                  label: 'Inicio',
-                  value: _formatTime(session.iniciadaEn),
-                ),
-                _BreakdownRow(
-                  label: 'Modalidad',
-                  value: session.modalidad.label,
-                ),
-                _BreakdownRow(
-                  label: 'Tarifa',
-                  value: '${Money(session.precioHora).formatted} / hora',
-                ),
-                _BreakdownRow(
-                  label: 'Descuento',
-                  value: 'Se aplica al finalizar',
-                ),
-              ],
-            ),
+        SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            children: [
+              _Line(
+                label: 'Tiempo · ${quote.minutes} min',
+                value: Money(quote.timeCents).formatted,
+              ),
+              const Divider(color: AppColors.line),
+              _Line(
+                label: 'Total de tiempo',
+                value: Money(quote.timeCents).formatted,
+                total: true,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              _BreakdownRow(
+                label: 'Inicio',
+                value: _formatTime(session.iniciadaEn),
+              ),
+              _BreakdownRow(label: 'Modalidad', value: session.modalidad.label),
+              _BreakdownRow(
+                label: 'Tarifa',
+                value: '${Money(session.precioHora).formatted} / hora',
+              ),
+            ],
           ),
         ),
         Container(

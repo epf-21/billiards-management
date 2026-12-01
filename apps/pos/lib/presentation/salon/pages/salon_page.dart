@@ -56,6 +56,8 @@ class _SalonPageState extends ConsumerState<SalonPage> {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 700;
+    final pagePadding = narrow ? AppSpacing.lg : AppSpacing.xl;
     final tablesAsync = ref.watch(tablesProvider);
     final sessionsAsync = ref.watch(openSessionsProvider);
     final rates = ref.watch(ratesProvider).valueOrNull ?? const <Tarifa>[];
@@ -108,7 +110,7 @@ class _SalonPageState extends ConsumerState<SalonPage> {
             .toList(growable: false);
 
         final content = Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
+          padding: EdgeInsets.all(pagePadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -198,15 +200,15 @@ class _SalonPageState extends ConsumerState<SalonPage> {
               return SingleChildScrollView(
                 child: Column(
                   children: [
-                    SizedBox(height: 650, child: content),
+                    SizedBox(height: narrow ? 760 : 650, child: content),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.xl,
+                      padding: EdgeInsets.fromLTRB(
+                        pagePadding,
                         0,
-                        AppSpacing.xl,
-                        AppSpacing.xl,
+                        pagePadding,
+                        pagePadding,
                       ),
-                      child: SizedBox(height: 620, child: panel),
+                      child: panel,
                     ),
                   ],
                 ),
@@ -219,11 +221,11 @@ class _SalonPageState extends ConsumerState<SalonPage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     0,
-                    AppSpacing.xl,
+                    AppSpacing.huge,
                     AppSpacing.xl,
                     AppSpacing.xl,
                   ),
-                  child: SizedBox(width: 404, height: 720, child: panel),
+                  child: SizedBox(width: 404, child: panel),
                 ),
               ],
             );
@@ -392,7 +394,7 @@ class _SalonPageState extends ConsumerState<SalonPage> {
         rate: rateCents,
         rateName: rateName,
         primary: _formatMinutes(quote.minutes),
-        secondary: '${Money(rateCents).formatted}/h · $rateName',
+        secondary: rateName,
         total: Money(quote.timeCents).formatted,
         duration: _formatDuration(quote.seconds),
       );
@@ -405,7 +407,7 @@ class _SalonPageState extends ConsumerState<SalonPage> {
         rate: rateCents,
         rateName: rateName,
         primary: 'LIBRE',
-        secondary: '${Money(rateCents).formatted}/h · $rateName',
+        secondary: rateName,
         total: '${Money(rateCents).formatted}/h',
       ),
       EstadoMesa.reservada => SalonTableViewData(
@@ -435,7 +437,7 @@ class _SalonPageState extends ConsumerState<SalonPage> {
         rate: rateCents,
         rateName: rateName,
         primary: 'Ocupada',
-        secondary: '${Money(rateCents).formatted}/h · $rateName',
+        secondary: rateName,
         total: '—',
       ),
     };
@@ -462,107 +464,136 @@ class _Header extends StatelessWidget {
     final reserved = tables
         .where((t) => t.estado == EstadoMesa.reservada)
         .length;
-    return Column(
+
+    final counts = Wrap(
+      spacing: AppSpacing.md,
+      runSpacing: AppSpacing.xs,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Text(
-                'MESAS',
-                style: AppTypography.textTheme.displayMedium?.copyWith(
-                  color: AppColors.ink,
-                ),
-              ),
-            ),
-            Wrap(
-              spacing: AppSpacing.lg,
-              children: [
-                _Meta(
-                  value: '$busy',
-                  label: busy == 1 ? 'ocupada' : 'ocupadas',
-                ),
-                _Meta(value: '$free', label: free == 1 ? 'libre' : 'libres'),
-                _Meta(
-                  value: '$reserved',
-                  label: reserved == 1 ? 'reservada' : 'reservadas',
-                ),
-              ],
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Row(
-          children: [
-            Expanded(
-              child: Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: [
-                  _Filter(
-                    label: 'Todas',
-                    active: filter == null,
-                    onTap: () => onFilter(null),
-                  ),
-                  _Filter(
-                    label: 'Libres',
-                    active: filter == EstadoMesa.libre,
-                    onTap: () => onFilter(EstadoMesa.libre),
-                  ),
-                  _Filter(
-                    label: 'Ocupadas',
-                    active: filter == EstadoMesa.ocupada,
-                    onTap: () => onFilter(EstadoMesa.ocupada),
-                  ),
-                  _Filter(
-                    label: 'Reservadas',
-                    active: filter == EstadoMesa.reservada,
-                    onTap: () => onFilter(EstadoMesa.reservada),
-                  ),
-                  _Filter(
-                    label: 'Mantenimiento',
-                    active: filter == EstadoMesa.mantenimiento,
-                    onTap: () => onFilter(EstadoMesa.mantenimiento),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.lg),
-            SizedBox(
-              width: 240,
-              height: 40,
-              child: TextField(
-                onChanged: onSearch,
-                style: AppTypography.textTheme.bodySmall?.copyWith(
-                  color: AppColors.ink,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'Buscar mesa...',
-                  hintStyle: AppTypography.textTheme.bodySmall?.copyWith(
-                    color: AppColors.muted,
-                  ),
-                  prefixIcon: const Icon(
-                    Icons.search,
-                    size: 16,
-                    color: AppColors.muted,
-                  ),
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  contentPadding: EdgeInsets.zero,
-                  enabledBorder: const OutlineInputBorder(
-                    borderSide: BorderSide(color: AppColors.line),
-                    borderRadius: AppRadius.xsAll,
-                  ),
-                  focusedBorder: const OutlineInputBorder(
-                    borderSide: BorderSide(color: AppColors.brass),
-                    borderRadius: AppRadius.xsAll,
-                  ),
-                ),
-              ),
-            ),
-          ],
+        _Meta(value: '$busy', label: busy == 1 ? 'ocupada' : 'ocupadas'),
+        _Meta(value: '$free', label: free == 1 ? 'libre' : 'libres'),
+        _Meta(
+          value: '$reserved',
+          label: reserved == 1 ? 'reservada' : 'reservadas',
         ),
       ],
+    );
+
+    final filters = Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: [
+        _Filter(
+          label: 'Todas',
+          active: filter == null,
+          onTap: () => onFilter(null),
+        ),
+        _Filter(
+          label: 'Libres',
+          active: filter == EstadoMesa.libre,
+          onTap: () => onFilter(EstadoMesa.libre),
+        ),
+        _Filter(
+          label: 'Ocupadas',
+          active: filter == EstadoMesa.ocupada,
+          onTap: () => onFilter(EstadoMesa.ocupada),
+        ),
+        _Filter(
+          label: 'Reservadas',
+          active: filter == EstadoMesa.reservada,
+          onTap: () => onFilter(EstadoMesa.reservada),
+        ),
+        _Filter(
+          label: 'Mantenimiento',
+          active: filter == EstadoMesa.mantenimiento,
+          onTap: () => onFilter(EstadoMesa.mantenimiento),
+        ),
+      ],
+    );
+
+    final search = SizedBox(
+      height: 44,
+      child: TextField(
+        onChanged: onSearch,
+        style: AppTypography.textTheme.bodyMedium?.copyWith(
+          color: AppColors.ink,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Buscar mesa...',
+          hintStyle: AppTypography.textTheme.bodyMedium?.copyWith(
+            color: AppColors.muted,
+          ),
+          prefixIcon: const Icon(
+            Icons.search,
+            size: 18,
+            color: AppColors.muted,
+          ),
+          filled: true,
+          fillColor: AppColors.surface,
+          contentPadding: EdgeInsets.zero,
+          enabledBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: AppColors.line),
+            borderRadius: AppRadius.smAll,
+          ),
+          focusedBorder: const OutlineInputBorder(
+            borderSide: BorderSide(color: AppColors.brass),
+            borderRadius: AppRadius.smAll,
+          ),
+        ),
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 640;
+        return Column(
+          children: [
+            if (compact) ...[
+              SizedBox(
+                width: double.infinity,
+                child: Text(
+                  'MESAS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.textTheme.displayMedium?.copyWith(
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Align(alignment: Alignment.centerLeft, child: counts),
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: Text(
+                      'MESAS',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.textTheme.displayMedium?.copyWith(
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                  counts,
+                ],
+              ),
+            const SizedBox(height: AppSpacing.lg),
+            if (compact) ...[
+              filters,
+              const SizedBox(height: AppSpacing.md),
+              SizedBox(width: double.infinity, child: search),
+            ] else
+              Row(
+                children: [
+                  Expanded(child: filters),
+                  const SizedBox(width: AppSpacing.lg),
+                  SizedBox(width: 260, child: search),
+                ],
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -579,15 +610,16 @@ class _Meta extends StatelessWidget {
       children: [
         Text(
           value,
-          style: AppTypography.textTheme.labelMedium?.copyWith(
+          style: AppTypography.textTheme.titleMedium?.copyWith(
             color: AppColors.ink,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
           ),
         ),
         const SizedBox(width: AppSpacing.xs),
         Text(
           label,
-          style: AppTypography.textTheme.bodySmall?.copyWith(
+          style: AppTypography.textTheme.bodyMedium?.copyWith(
             color: AppColors.muted,
           ),
         ),
@@ -622,12 +654,15 @@ class _Filter extends StatelessWidget {
           border: Border.all(
             color: active ? AppColors.felt800 : AppColors.line,
           ),
-          borderRadius: AppRadius.xsAll,
+          borderRadius: AppRadius.smAll,
         ),
         child: Text(
           label.toUpperCase(),
-          style: AppTypography.textTheme.labelSmall?.copyWith(
+          style: AppTypography.textTheme.bodySmall?.copyWith(
             color: active ? AppColors.parchment : AppColors.inkSoft,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            letterSpacing: .3,
           ),
         ),
       ),

@@ -599,4 +599,5 @@ El MVP se considera listo cuando:
 5. F2 implementado: sesiones, pausas, cambios de mesa, pricing y finalización con cuenta pendiente.
 6. F3 implementado: ventas de mostrador, stock, inventario, cobro y anulación.
 7. F4 completo: turno, pagos de cuentas y ventas, movimientos, devoluciones y cierre.
-8. Avanzar con F5: `SPEC-LOCAL-REPORTS`.
+8. Historial operativo implementado: ventas y mesas por rol, fechas y búsqueda.
+9. Avanzar con F5: `SPEC-LOCAL-REPORTS`.
